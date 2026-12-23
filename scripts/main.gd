@@ -761,7 +761,8 @@ func _draw_hud() -> void:
 		var word := WORDMARK.get_size() * 6
 		hud.draw_texture_rect(WORDMARK, Rect2(Vector2(mid.x - word.x / 2, mid.y - 350).round(), word), false)
 		if filming:
-			words("Survive ten minutes. Then kill %s." % String(Rules.FIELDS[sim.field].boss_name).replace("The", "the"), Vector2(mid.x, mid.y + 180), 3)
+			if caption == "":
+				words("Survive ten minutes. Then kill %s." % String(Rules.FIELDS[sim.field].boss_name).replace("The", "the"), Vector2(mid.x, mid.y + 180), 3)
 		elif screen == "main" and not settings and not almanac:
 			_main_menu()
 		else:
@@ -784,7 +785,9 @@ func _draw_hud() -> void:
 	backing(Rect2(15, 27, 102, 42 * owned))
 	var score := maxf(width("Level %d" % sim.level, 3), width("%d kills" % sim.kills, 2))
 	backing(Rect2(view.x - score - 33, 21, score + 24, 57))
-	if sim.boss == null:
+	if sim.state in [Sim.State.DEAD, Sim.State.WON]:
+		pass  # the end screen says the time itself
+	elif sim.boss == null:
 		backing(Rect2(mid.x - 66, 21, 132, 51))
 		words(Rules.stamp(sim.t), Vector2(mid.x, 30), 5)
 	else:
@@ -853,7 +856,10 @@ func _dim(k := 0.62) -> void:
 
 
 func _caption() -> void:
-	if caption != "":
+	if caption != "" and sim.state != Sim.State.WON:
+		if sim.state != Sim.State.TITLE:
+			var wide := width(caption, 5)
+			backing(Rect2(view.x / 2 - wide / 2 - 24, view.y * 0.82 - 18, wide + 48, 69))
 		words(caption, Vector2(view.x / 2, view.y * 0.82), 5)
 
 

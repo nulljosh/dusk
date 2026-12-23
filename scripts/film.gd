@@ -66,7 +66,7 @@ func play(m: Node2D, kind: String) -> void:
 		main.get_tree().quit(1)
 		return
 	var cuts := [
-		[0, 4.0, 2.4, "The sun goes down."], [0, 75.0, 2.4, "They come out."], [0, 215.0, 3.2, "You move. Your weapons do the rest."],
+		[0, 14.0, 1.8, "The sun goes down."], [0, 100.0, 2.2, "They come out."], [0, 215.0, 3.2, "You move. Your weapons do the rest."],
 		[0, 420.0, 2.8, "Stack them. Evolve them."], [0, won[0][2] - 3.6, 5.6, "Kill the Warden."],
 		[1, 60.0, 2.6, "Then try the Marsh."], [1, 270.0, 2.6, ""], [1, 480.0, 2.8, "Last ten minutes."], [1, won[1][2] - 4.0, 6.0, "Beat the Ferryman."],
 	] if trailer else [
@@ -98,7 +98,7 @@ func play(m: Node2D, kind: String) -> void:
 		print("cut %s %s: %s, %d enemies" % [Rules.FIELDS[c[0]].name, Rules.stamp(c[1]), Sim.State.keys()[g.state], g.enemies.size()])
 	if trailer:
 		main.sim = Sim.new()
-		main.caption = "Free for Mac, Windows and Linux"
+		main.caption = "Free at dusk.jaybulb.com"
 		for i in 200:
 			await frame()
 	print("FILM DONE")
