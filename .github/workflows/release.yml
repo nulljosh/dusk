@@ -1,6 +1,6 @@
 name: release
 on:
-  push: { tags: ["v*"], branches: [film] }
+  push: { tags: ["v*"], branches: [film, desktop] }
   workflow_dispatch:
 permissions: { contents: write }
 jobs:
@@ -30,8 +30,68 @@ jobs:
         with: { name: apps, path: "build/*.zip" }
       - uses: actions/upload-artifact@v4
         with: { name: web, path: build/web }
-      - if: github.ref_type == 'tag'
-        env: { GH_TOKEN: "${{ github.token }}" }
+  opens:
+    name: Opens on ${{ matrix.name }}
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Windows, os: windows-2025, zip: Dusk-windows.zip, game: ./Dusk.exe }
+          - { name: Linux, os: ubuntu-24.04, zip: Dusk-linux.zip, game: 'xvfb-run -a -s "-screen 0 1280x800x24" ./Dusk.x86_64' }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: apps }
+      - run: mkdir shots && if [ "$RUNNER_OS" = Windows ]; then 7z x -y ${{ matrix.zip }}; else unzip -q ${{ matrix.zip }}; fi && ls -la
+      - if: runner.os == 'Linux'
+        run: |
+          for i in 1 2 3; do
+            sudo timeout 90 sh -c "apt-get update -qq && apt-get install -y -qq xvfb libgl1-mesa-dri >/dev/null" && exit 0
+          done; exit 1
+      - name: Passes its own check
+        run: |
+          here=$(pwd -W 2>/dev/null || pwd)
+          timeout 300 ${{ matrix.game }} --headless --log-file "$here/check.log" -- --check rules || true
+          cat check.log; grep -q "CHECK DONE 0 failed" check.log
+      - name: Stays open the way a player starts it
+        if: "!cancelled()"
+        run: |
+          ${{ matrix.game }} & p=$!
+          sleep 15; kill -0 $p
+          if [ "$RUNNER_OS" = Windows ]; then powershell -Command 'Add-Type -AssemblyName System.Windows.Forms,System.Drawing; $b=[System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $i=New-Object Drawing.Bitmap $b.Width,$b.Height; [Drawing.Graphics]::FromImage($i).CopyFromScreen(0,0,0,0,$i.Size); $i.Save("$PWD\shots\desktop.png")'; fi
+          kill $p
+      - name: Draws every screen
+        if: "!cancelled()"
+        run: |
+          here=$(pwd -W 2>/dev/null || pwd)
+          timeout 600 ${{ matrix.game }} --fixed-fps 60 --log-file "$here/shots.log" -- --shots "$here/shots" || true
+          cat shots.log; grep -q "SHOTS DONE" shots.log
+          if grep -E "SCRIPT ERROR|SHADER ERROR" shots.log; then exit 1; fi
+      - name: Has our name and icon
+        if: runner.os == 'Windows' && !cancelled()
+        shell: pwsh
+        run: |
+          $v = (Get-Item Dusk.exe).VersionInfo
+          "$($v.ProductName) $($v.ProductVersion)"
+          Add-Type -AssemblyName System.Drawing
+          [System.Drawing.Icon]::ExtractAssociatedIcon("$PWD\Dusk.exe").ToBitmap().Save("$PWD\shots\icon.png")
+          if ($v.ProductName -ne 'Dusk') { exit 1 }
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: "opens-${{ matrix.name }}", path: "shots\n*.log" }
+  publish:
+    if: github.ref_type == 'tag'
+    needs: [build, opens]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: apps, path: build }
+      - env: { GH_TOKEN: "${{ github.token }}" }
         run: |
           gh release view "$GITHUB_REF_NAME" || gh release create "$GITHUB_REF_NAME" --title "Dusk ${GITHUB_REF_NAME#v}" --generate-notes
           # Never over a file that is already there: the Mac zip may be the one signed on Joshua's Mac.

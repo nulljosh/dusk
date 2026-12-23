@@ -10,7 +10,7 @@ const ITEMS := {
 	"haste": {name = "Haste", partner = "", evolved = "", blurb = "Weapons fire 8% faster", color = "6f9bff"},
 	"boots": {name = "Boots", partner = "", evolved = "", blurb = "Move 8% faster", color = "6f9bff"},
 	"heart": {name = "Heart", partner = "", evolved = "", blurb = "+20 health, slow healing", color = "6f9bff"},
-	"boomerang": {name = "Boomerang", partner = "magnet", evolved = "Comet", blurb = "Flies out and comes back, cutting both ways", grown = "Six at once, all the way round", color = "ffb056"},
+	"boomerang": {name = "Boomerang", partner = "magnet", evolved = "Comet", blurb = "Flies out and back, cutting both ways", grown = "Six at once, all the way round", color = "ffb056"},
 	"flare": {name = "Flare", partner = "wick", evolved = "Wildfire", blurb = "Lands on the crowd and bursts", grown = "Five bursts, far wider", color = "f4805c"},
 	"bell": {name = "Bell", partner = "buckle", evolved = "Curfew", blurb = "Rings out and shoves everyone back", grown = "A huge toll that leaves them dazed", color = "ffdc7c"},
 	"buckle": {name = "Buckle", partner = "", evolved = "", blurb = "Everything hurts you 8% less", color = "6f9bff"},
