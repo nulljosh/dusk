@@ -1,0 +1,31 @@
+name: release
+on:
+  push: { tags: ["v*"] }
+  workflow_dispatch:
+permissions: { contents: write }
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: sh tools/godot_ci.sh templates
+      - name: Version matches the tag
+        if: github.ref_type == 'tag'
+        run: grep -q "config/version=\"${GITHUB_REF_NAME#v}\"" project.godot && grep -q "short_version=\"${GITHUB_REF_NAME#v}\"" export_presets.cfg
+      - name: Build
+        run: |
+          mkdir -p build/windows build/linux
+          ./godot-bin --headless --path . --export-release macOS build/Dusk-mac.zip 2>&1 | tee export.log
+          ./godot-bin --headless --path . --export-release Windows build/windows/Dusk.exe 2>&1 | tee -a export.log
+          ./godot-bin --headless --path . --export-release Linux build/linux/Dusk.x86_64 2>&1 | tee -a export.log
+          if grep -E "SCRIPT ERROR|export.*failed" export.log; then exit 1; fi
+          (cd build/windows && zip -q ../Dusk-windows.zip Dusk.exe) && (cd build/linux && zip -q ../Dusk-linux.zip Dusk.x86_64)
+          ls -la build
+      - name: The built game passes its own check
+        run: build/linux/Dusk.x86_64 --headless -- --check rules | tee built.log && grep -q "CHECK DONE 0 failed" built.log
+      - uses: actions/upload-artifact@v4
+        with: { name: apps, path: "build/*.zip" }
+      - if: github.ref_type == 'tag'
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: gh release view "$GITHUB_REF_NAME" || gh release create "$GITHUB_REF_NAME" --title "Dusk ${GITHUB_REF_NAME#v}" --generate-notes; gh release upload "$GITHUB_REF_NAME" build/*.zip --clobber

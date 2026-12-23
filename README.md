@@ -1,24 +1,26 @@
-<img src="icon.svg" width="80" height="80" alt="Dusk icon">
+<img src="icon.svg" width="96" height="96" alt="Dusk icon: a mage in front of the setting sun">
 
-![version](https://img.shields.io/badge/version-v0.1.0-blue) [![check](https://github.com/nulljosh/dusk/actions/workflows/check.yml/badge.svg)](https://github.com/nulljosh/dusk/actions/workflows/check.yml) ![license](https://img.shields.io/badge/license-MIT-green)
+![version](https://img.shields.io/badge/version-v0.2.0-blue) [![check](https://github.com/nulljosh/dusk/actions/workflows/check.yml/badge.svg)](https://github.com/nulljosh/dusk/actions/workflows/check.yml) ![license](https://img.shields.io/badge/license-MIT-green)
 
-Dusk is a small survivors game for the Mac. You move, your weapons fire on their own, and the crowd keeps growing. Last ten minutes, then kill the Warden.
+Dusk is a small survivors game. You move, your weapons fire on their own, and the crowd keeps growing. Last ten minutes, from sundown to the red moon, then kill the Warden and let the sun out.
 
-[Watch the trailer](https://github.com/nulljosh/dusk/releases/download/v0.1.0/trailer.mp4) or [a full run](https://github.com/nulljosh/dusk/releases/download/v0.1.0/gameplay.mp4), cut to 1:45.
+<img src="docs/brand/social.png" width="720" alt="Dusk: three heroes and a crowd of monsters under a setting sun">
 
-<img src="shot.png" width="640" alt="The hero in a crowd of enemies">
+[Download](https://github.com/nulljosh/dusk/releases/latest) for Mac, Windows or Linux.
 
-WASD or arrows to move. 1, 2, 3 or click to pick an upgrade. P or Esc to pause.
+WASD or arrows to move. 1, 2, 3 or click to pick an upgrade. P or Esc to pause. M turns the music off.
 
-Pick a hero with 1, 2 or 3: Mage, Knight or Witch, each with their own first weapon. Kills earn coins, and coins buy upgrades you keep (4 to 7 on the title screen). M turns the music off.
+Pick a hero with 1, 2 or 3: Mage, Knight or Witch, each with their own first weapon. Kills earn coins, and coins buy upgrades you keep (4 to 7 on the title screen).
 
-Hearts heal, magnets pull in every gem, bombs clear the screen. Big red brutes drop chests.
+Hearts heal, magnets pull in every gem, bombs clear the screen. Lantern Jacks drop chests. Get a weapon to level 5 and own its partner (shown on the card) and it can evolve.
 
-Get a weapon to level 5 and own its partner (shown on the card) and it can evolve.
+## Build
 
-    xcodegen && xcodebuild -scheme Dusk -configuration Release -derivedDataPath build build
-    ditto build/Build/Products/Release/Dusk.app /Applications/Dusk.app && open /Applications/Dusk.app
+Made with Godot 4.7, no plugins. Open the folder in Godot and press play, or:
 
-Self-check, no window: `build/Build/Products/Release/Dusk.app/Contents/MacOS/Dusk --check`
+    godot --headless --path . --import
+    godot --path .
 
-Videos: `Dusk --film out.mp4 trailer` or `Dusk --film out.mp4` has the bot play a winning run and render it with ffmpeg.
+Self-check, no window: `godot --headless --path . -- --check`
+
+Every picture is drawn by `python3 tools/art.py`. How it should look is in [docs/design.md](docs/design.md), the logo and colours are in [docs/brand.md](docs/brand.md), and what comes next is in the [roadmap](docs/ROADMAP.md).
