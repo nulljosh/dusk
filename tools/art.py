@@ -358,6 +358,203 @@ def warden(step):
 
 SPRITES["warden"] = [warden(0), warden(1)]
 
+# --- The Marsh ---
+
+SPRITES["ranger"] = hero("""
+    ......kkkk......
+    ....kkGGGGkk....
+    ...kGGGMGGGGk...
+    ..kGGMGGGGGGgk..
+    ..kGMGGGGGGGgk..
+    ..kGGGkkkkkGgk..
+    ..kGGkpppppkgk..
+    ..kGkppppppkgk..
+    ..kGkpkppkpkgk..
+    ..kgkpkppkpkgk..
+    ..kgkppppppkgk..
+    ...kgkttttkgk...
+    ..kkggaaaaggkk..
+    ..kgGggyagggGk..
+    .kpkgGggggGgkpk.
+    ..kkhhhhhhhhkk..
+    ...kgGgggGggk...
+""")
+
+SPRITES["croaker"] = [text(r, True) for r in ("""
+    ........
+    ..kkk...
+    .kcckk..
+    .kckkrkk
+    .krrrrrr
+    kwrorrrr
+    kwrrrrrr
+    kwwkkkkk
+    kkwwoooo
+    krkwwooo
+    krrkkkkk
+    kkkk....
+""", """
+    ..kkk...
+    .kcckk..
+    .kckkrkk
+    .krrrrrr
+    kwrorrrr
+    kwrrrrrr
+    kwwkkkkk
+    .kwwoooo
+    kkkwwooo
+    krk.kkkk
+    kwk.....
+    kk......
+""")]
+SPRITES["wisp"] = [text(r) for r in ("""
+    .....k......
+    ....klk.k...
+    ....kllklk..
+    ...kllkkk...
+    ..kllllk....
+    .kVllllVk...
+    .kVlcclVk...
+    kVlkccklVk..
+    kVlkccklVk..
+    kVlccccVVk..
+    .kVlkklVk...
+    ..kVVVVk....
+    ...kkkk.....
+""", """
+    ...k........
+    ..klk.k.....
+    ..kllklk....
+    ...kkllk....
+    ....kllllk..
+    ...kVllllVk.
+    ...kVlcclVk.
+    ..kVlkccklVk
+    ..kVlkccklVk
+    ..kVVccccVVk
+    ...kVlkklVk.
+    ....kVVVVk..
+    .....kkkk...
+""")]
+SPRITES["mudling"] = [text(r, True) for r in ("""
+    ........
+    .....kkk
+    ...kkttt
+    ..kHtttH
+    .kHttHHH
+    .kHHHHHH
+    khHykHHH
+    khHkkHHH
+    khHHHHkk
+    khhHHHkw
+    .khhhHHH
+    ..kkkkkk
+""", """
+    ........
+    ........
+    ....kkkk
+    ..kktttt
+    .kHttHHH
+    kHHHHHHH
+    khHykHHH
+    khHkkHHH
+    khHHHHkk
+    khhHHHkw
+    khhhhHHH
+    .kkkkkkk
+""")]
+SPRITES["mudlet"] = [text(r, True) for r in ("""
+    ...kk
+    .kktt
+    kHttH
+    kHykH
+    khHHk
+    khhHH
+    .kkkk
+""", """
+    .....
+    ..kkk
+    .kttt
+    kHykH
+    khHHk
+    khhHH
+    kkkkk
+""")]
+SPRITES["snag"] = walker("""
+    ..kk......
+    .kGgk.kk..
+    ..kkhkHHkk
+    ....khtHHH
+    ...khHtHHH
+    ...khHHHhH
+    ..kkhkkHHH
+    .kHkhMkkHH
+    kHhkhMMkHH
+    kHkkhHHHHh
+    khk.khkkkk
+    khk.khHkck
+    .k..khHkkk
+    ....khhHHH
+    ....khhHhH
+    ...kkhhhHh
+""", [["....khhkkk.khhk.....", "...khhk.....khhk....", "...kkk.......kkk...."], ["....................", "....khhk.kkkhhk.....", "....khhk....khhk...."]])
+
+
+def toad(step):
+    """The Toad King: wide, crowned, and full. Drops a chest."""
+    g = Grid(40, 34)
+    g.blob(20, 21, 18, 12, "mggGG")
+    g.blob(20, 25, 12, 7.5, "gGMM")
+    for sx in (-1, 1):
+        g.blob(20 + sx * 10, 10 + step, 5, 5, "gGGM")
+        g.blob(20 + sx * 10, 10 + step, 3, 3, "cc")
+        g.poly([(20 + sx * 10 - 1, 9 + step), (20 + sx * 10 + 2, 9 + step), (20 + sx * 10 + 2, 12 + step), (20 + sx * 10 - 1, 12 + step)], "k")
+        x = 20 + sx * 14
+        g.blob(x, 30, 5.5, 3.4, "mgG")
+        for i in (-3, 0, 3):
+            g.set(x + i, 33, "M")
+    for x in range(9, 31):  # a wide mouth
+        g.set(x, 19 + (1 if 12 < x < 27 else 0) + (1 if x in range(15, 25) else 0), "k")
+    for x, y in ((6, 20), (9, 25), (33, 19), (31, 26), (12, 14), (27, 14)):  # warts
+        g.set(x, y, "M"), g.set(x + 1, y, "g")
+    g.stamp(["y...y...y", "ay.yyy.yo", "ayyycyyyo", "aayyryyoo"], 16, 4 + step)
+    return framed(g)
+
+
+SPRITES["toad"] = [toad(0), toad(1)]
+
+
+def ferryman(step):
+    """The Ferryman: a hood, a long pole and a lamp, standing in a boat."""
+    g = Grid(60, 58)
+    # robe
+    g.poly([(22, 18), (38, 18), (45, 46), (15, 46)], lambda x, y: "b" if x < 24 + (y - 18) * .1 else "n" if (x * 5 + y // 7) % 11 < 2 else "s" if x > 36 else "v")
+    g.blob(30, 15 + step, 10, 11, "nvvVV")  # hood
+    g.blob(30.5, 17 + step, 6.6, 7.6, "kk")
+    g.poly([(26, 15 + step), (29, 16 + step), (29, 18 + step), (26, 17 + step)], "q")
+    g.poly([(35, 15 + step), (32, 16 + step), (32, 18 + step), (35, 17 + step)], "q")
+    # boat, over the hem
+    g.poly([(0, 38), (7, 43), (53, 43), (60, 38), (55, 54), (48, 57), (12, 57), (5, 54)], lambda x, y: "t" if y < 45 else "H" if y < 50 else "h")
+    for y in (47, 52):
+        for x in range(6, 54):
+            if (x + y) % 13:
+                g.set(x, y, "h" if y < 50 else "k")
+    # pole and lamp
+    for y in range(4, 48):
+        g.set(50, y, "t"), g.set(51, y, "h")
+    g.poly([(43, 4), (52, 4), (52, 6), (43, 6)], "t")
+    g.poly([(40, 8 + step), (47, 8 + step), (48, 17 + step), (39, 17 + step)], lambda x, y: "c" if 41 < x < 45 and y < 14 + step else "q" if y < 15 + step else "B")
+    g.poly([(39, 6 + step), (48, 6 + step), (48, 8 + step), (39, 8 + step)], "S")
+    # sleeves and hands
+    g.poly([(36, 23), (49, 26 + step), (49, 32 + step), (37, 31)], lambda x, y: "V" if y < 27 else "v")
+    g.poly([(48, 26 + step), (54, 26 + step), (54, 31 + step), (48, 31 + step)], "T")
+    g.poly([(23, 23), (13, 32), (16, 37), (25, 32)], lambda x, y: "V" if x < 18 else "v")
+    g.poly([(11, 32), (16, 32), (16, 37), (11, 37)], "T")
+    return framed(g)
+
+
+SPRITES["ferryman"] = [ferryman(0), ferryman(1)]
+
 # --- Pickups ---
 
 SPRITES["gem"] = [text(r) for r in ("""
@@ -654,6 +851,60 @@ SPRITES["icon_boots"] = [text("""
     ...kkkkkkkkk
     ............
 """)]
+SPRITES["boomerang"] = turns(text("""
+    .kkkkkkk....
+    kyyyyyyak...
+    kyccyaaaak..
+    .kkkkkyaaok.
+    ......kyaok.
+    ......kyaok.
+    ......kyaok.
+    ......kyaok.
+    ......kyaok.
+    ......kaook.
+    .......kkk..
+    ............
+"""))
+SPRITES["icon_boomerang"] = [SPRITES["boomerang"][0]]
+SPRITES["flare"] = [text("""
+    ..kk....
+    .kyyk...
+    kycak...
+    kyarrk..
+    .kkrrrk.
+    ...krrwk
+    ....kwwk
+    .....kk.
+""")]
+SPRITES["blast"] = [ring(26, 6, 9, "c"), ring(26, 10, 7, lambda x, y: "c" if (x * y) % 5 else "y"), ring(26, 12.6, 4.5, lambda x, y: "a" if (x + y * 2) % 7 else "y"), ring(26, 13, 2, lambda x, y: "o" if (x * 3 + y) % 5 < 2 else ".")]
+SPRITES["icon_flare"] = [text("""
+    .....y......
+    ..y.kkk.y...
+    ...kcyak....
+    ..kcyyaak...
+    ..kyyaaok...
+    ...kaaok....
+    ...kkkkkk...
+    ....krrrwk..
+    .....krrrwk.
+    ......krrwk.
+    .......kwwk.
+    ........kk..
+""")]
+SPRITES["icon_wick"] = [text("""
+    .....kk.....
+    ....kyak....
+    ...kycyak...
+    ...kyccak...
+    ...kayyak...
+    ....kkkk....
+    ...kcTTSk...
+    ...kccTSk...
+    ...kcTTSk...
+    ..kkcccSkk..
+    .kaayyyaaok.
+    ..kkkkkkkk..
+""")]
 SPRITES["icon_heart"] = SPRITES["heart"]
 SPRITES["icon_magnet"] = SPRITES["magnet"]
 SPRITES["coin"] = [text("""
@@ -682,6 +933,12 @@ GROUND = {
     "stump": ["..777777..", ".74455447.", "7445544547", "7344444437", "7233233327", "7223233227", "1111111111"],
     "bone": ["4....4.", "44334.4", ".4334..", "4.4..4."],
     "slab": [".33333333.", "3444433333", "3333333332", "3333323332", ".22222222."],
+    "reeds": ["4...5...", "4.4.5.4.", "3.4.3.4.", "3.3434..", ".33433..", ".23332.."],
+    "lily": ["..33333...", ".3444433..", "344443.33.", "3444433333", ".33333333.", "..22222..."],
+    "lilyflower": ["...6.6....", "..65556...", ".3666633..", "3444433333", ".33333333.", "..22222..."],
+    "puddle": ["....000000....", "..0000000000..", ".000440000000.", "00000000004400", ".000000000000.", "...00000000..."],
+    "log": [".777777777777.", "74555444444437", "75666544444437", "75655533333327", "74555333322227", ".777777777777."],
+    "post": [".777.", "74437", "73337", "73327", "73327", "73227", "11111"],
     "fence": [".7......7..", "747....747.", "7377777737.", "7344444437.", "7377777737.", "737....737.", "727....727.", "111....111."],
 }
 
