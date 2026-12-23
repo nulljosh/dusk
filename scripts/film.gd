@@ -34,22 +34,23 @@ func _until(g: Sim, t: float) -> void:
 			g.step(DT)
 
 
-func _start(run_seed: int, hero: int) -> Sim:
+func _start(run_seed: int, hero: int, field := 0) -> Sim:
 	var g := Sim.new()
 	g.size = main.view
 	g.quiet = true
 	g.hero = hero
+	g.field = field
 	g.start(run_seed)
 	return g
 
 
-func _winner() -> Array:
+func _winner(field := 0) -> Array:
 	for s in range(1, 20):
-		var g := _start(s, s % 3)
+		var g := _start(s, (s + field * 2) % 4, field)
 		_until(g, 760)
 		print("seed %d: %s at %s, %d kills" % [s, Sim.State.keys()[g.state], Rules.stamp(g.t), g.kills])
 		if g.state == Sim.State.WON:
-			return [s, s % 3, g.t]
+			return [s, (s + field * 2) % 4, g.t]
 	return []
 
 
@@ -58,41 +59,47 @@ func play(m: Node2D, kind: String) -> void:
 	await frame()
 	main.view = main.get_viewport_rect().size
 	var trailer := kind == "trailer"
-	var won := _winner()
-	if won.is_empty():
+	# One winning run on each field. Cuts are [field, clock, seconds, caption].
+	var won: Array[Array] = [_winner(0), _winner(1)]
+	if won.any(func(w: Array) -> bool: return w.is_empty()):
 		print("FAIL no winning run")
 		main.get_tree().quit(1)
 		return
-	var end: float = won[2]
 	var cuts := [
-		[3.0, 3.0, "One of you."], [70.0, 3.0, "More of them."], [200.0, 3.5, "You move. Your weapons do the rest."],
-		[330.0, 3.5, "Pick. Stack. Evolve."], [480.0, 3.5, "Last ten minutes."], [end - 4, 7.5, "Then kill the Warden."],
-	] if trailer else [[0.0, 30.0, ""], [120.0, 20.0, ""], [300.0, 20.0, ""], [480.0, 15.0, ""], [end - 15, 20.0, ""]]
-	for i in 120:
+		[0, 4.0, 2.4, "The sun goes down."], [0, 75.0, 2.4, "They come out."], [0, 215.0, 3.2, "You move. Your weapons do the rest."],
+		[0, 420.0, 2.8, "Stack them. Evolve them."], [0, won[0][2] - 3.6, 5.6, "Kill the Warden."],
+		[1, 60.0, 2.6, "Then try the Marsh."], [1, 270.0, 2.6, ""], [1, 480.0, 2.8, "Last ten minutes."], [1, won[1][2] - 4.0, 6.0, "Beat the Ferryman."],
+	] if trailer else [
+		[0, 0.0, 20.0, ""], [0, 300.0, 15.0, ""], [0, won[0][2] - 12, 16.0, ""],
+		[1, 20.0, 15.0, ""], [1, 300.0, 15.0, ""], [1, won[1][2] - 12, 16.0, ""],
+	]
+	for i in 100:
 		await frame()
-	var g := _start(won[0], won[1])
+	var runs: Array[Sim] = [_start(won[0][0], won[0][1]), _start(won[1][0], won[1][1], 1)]
 	for c in cuts:
+		var g := runs[c[0]]
 		g.quiet = true
-		_until(g, c[0])
+		_until(g, c[1])
 		g.quiet = false
 		main.sim = g
 		main.new_run()
-		main.caption = c[2]
+		main.last_print = g.pos
+		main.caption = c[3]
 		var hold := 0
-		for i in int(c[1] * 60):
+		for i in int(c[2] * 60):
 			hold = hold + 1 if g.state == Sim.State.LEVEL_UP else 0
 			# Same order as the search run, so the replay is exact.
-			if hold == 0 or hold > (24 if trailer else 60):
+			if hold == 0 or hold > (20 if trailer else 60):
 				hold = 0
 				g.bot(true)
 				if g.state == Sim.State.PLAYING:
 					main.advance(DT)
 			await frame()
-		print("cut %s: %s, %d enemies" % [Rules.stamp(c[0]), Sim.State.keys()[g.state], g.enemies.size()])
+		print("cut %s %s: %s, %d enemies" % [Rules.FIELDS[c[0]].name, Rules.stamp(c[1]), Sim.State.keys()[g.state], g.enemies.size()])
 	if trailer:
-		main.caption = ""
 		main.sim = Sim.new()
-		for i in 180:
+		main.caption = "Free for Mac, Windows and Linux"
+		for i in 200:
 			await frame()
 	print("FILM DONE")
 	main.get_tree().quit()

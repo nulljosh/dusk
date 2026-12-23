@@ -11,15 +11,23 @@ jobs:
       matrix: { cut: [trailer, run] }
     steps:
       - uses: actions/checkout@v4
-      - run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libgl1-mesa-dri ffmpeg >/dev/null
+      - name: Tools, tried again if the mirror hangs
+        timeout-minutes: 5
+        run: |
+          for try in 1 2 3; do
+            sudo timeout 90 sh -c "apt-get update -qq && apt-get install -y -qq xvfb libgl1-mesa-dri ffmpeg >/dev/null" && exit 0
+          done
+          exit 1
       - run: sh tools/godot_ci.sh
       - name: Film the bot
         run: |
           mkdir -p build
-          xvfb-run -s "-screen 0 1920x1080x24" ./godot-bin --path . --resolution 1920x1080 --audio-driver Dummy --fixed-fps 60 --write-movie "$PWD/build/film.avi" -- --film ${{ matrix.cut }} 2>&1 | tee film.log
+          # The movie writer records at the project's own size. Film at 720p, then double every pixel exactly.
+          sed -i 's/viewport_height=800/viewport_height=720/' project.godot && grep -q "viewport_height=720" project.godot
+          xvfb-run -s "-screen 0 1920x1080x24" ./godot-bin --path . --audio-driver Dummy --fixed-fps 60 --write-movie "$PWD/build/film.avi" -- --film ${{ matrix.cut }} 2>&1 | tee film.log
           if grep -E "SCRIPT ERROR|SHADER ERROR|^FAIL" film.log; then exit 1; fi
           grep -q "FILM DONE" film.log
-          ffmpeg -loglevel error -y -i build/film.avi -c:v libx264 -preset slow -crf 17 -pix_fmt yuv420p -c:a aac -b:a 160k -movflags +faststart build/dusk-${{ matrix.cut }}.mp4
+          ffmpeg -loglevel error -y -i build/film.avi -vf scale=2560:1440:flags=neighbor -c:v libx264 -preset medium -crf 21 -pix_fmt yuv420p -c:a aac -b:a 160k -movflags +faststart build/dusk-${{ matrix.cut }}.mp4
           ffprobe -v error -show_entries format=duration,size -of csv=p=0 build/dusk-${{ matrix.cut }}.mp4
       - uses: actions/upload-artifact@v4
         with: { name: "film-${{ matrix.cut }}", path: "build/*.mp4" }
