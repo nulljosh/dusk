@@ -78,6 +78,7 @@ func _rules() -> void:
 	g.hp = -1
 	g.step(DT)
 	want(g.state == Sim.State.WON, "killing the Warden wins")
+	want(g.enemies.is_empty(), "dawn clears the field")
 
 	for p in ["charge", "ring", "call"]:
 		g = fresh()

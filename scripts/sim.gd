@@ -375,7 +375,9 @@ func warden_full() -> float:
 
 func hurt(e: Enemy, d: float, from: Vector2, push: float) -> void:
 	e.hp -= d * might
-	e.flash = 0.08
+	# Something this big is always being hit. Without a gap it would just stay white.
+	if e.kind.radius < BIG or e.flash < -0.18:
+		e.flash = 0.08
 	e.push += (e.pos - from).normalized() * (push * 14 / e.kind.radius)
 
 
@@ -503,6 +505,12 @@ func _reap() -> void:
 		if e == warden:
 			state = State.WON
 			note("won", pos)
+			# Dawn: whatever is still out there burns.
+			for left in enemies:
+				note("die", left.pos, left.kind.id)
+			enemies.clear()
+			embers.clear()
+			plan = ""
 			return
 		if e.kind.id == "elite":
 			drop("chest", e.pos)

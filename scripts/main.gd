@@ -477,6 +477,15 @@ func panel(r: Rect2, edge: Color, fill: Color = Atlas.PAL.n) -> void:
 		hud.draw_rect(Rect2(b.position + Vector2(0, S), b.size - Vector2(0, 2 * S)), layer[1])
 
 
+## A quiet dark patch, so numbers read over a crowd.
+func backing(r: Rect2) -> void:
+	r = Rect2(r.position.round(), r.size.round())
+	var ink := Color(Atlas.PAL.k, 0.6)
+	hud.draw_rect(Rect2(r.position.x + S, r.position.y, r.size.x - 2 * S, r.size.y), ink)
+	for x: float in [r.position.x, r.end.x - S]:
+		hud.draw_rect(Rect2(x, r.position.y + S, S, r.size.y - 2 * S), ink)
+
+
 func icon(what: String, at: Vector2, k := S, tint := Color.WHITE) -> void:
 	sprite(hud, what, 0, at, false, false, tint, k)
 	hud.draw_set_transform(Vector2.ZERO)
@@ -515,10 +524,16 @@ func _draw_hud() -> void:
 	hud.draw_rect(Rect2(0, 0, view.x, 12), Atlas.PAL.n)
 	hud.draw_rect(Rect2(0, 0, floorf(view.x * sim.xp / sim.xp_needed / S) * S, 12), Atlas.PAL.B)
 	hud.draw_rect(Rect2(0, 0, floorf(view.x * sim.xp / sim.xp_needed / S) * S, 3), Atlas.PAL.q)
+	var owned := sim.levels.size()
+	backing(Rect2(15, 27, 102, 42 * owned))
+	var score := maxf(width("Level %d" % sim.level, 3), width("%d kills" % sim.kills, 2))
+	backing(Rect2(view.x - score - 33, 21, score + 24, 57))
 	if sim.warden == null:
+		backing(Rect2(mid.x - 66, 21, 132, 51))
 		words(Rules.stamp(sim.t), Vector2(mid.x, 30), 5)
 	else:
-		words("The Warden", Vector2(mid.x, 30), 3, Atlas.PAL.r)
+		backing(Rect2(mid.x - 219, 21, 438, 63))
+		words("The Warden", Vector2(mid.x, 30), 3)
 		panel(Rect2(mid.x - 210, 57, 420, 18), Atlas.PAL.l, Atlas.PAL.k)
 		hud.draw_rect(Rect2(mid.x - 207, 60, floorf(138 * clampf(sim.warden.hp / sim.warden_full(), 0, 1)) * S, 12), Atlas.PAL.r)
 	words("Level %d" % sim.level, Vector2(view.x - 21, 30), 3, Atlas.PAL.q, 1)
@@ -586,7 +601,7 @@ func _cards() -> void:
 		words(it.evolved if evo else it.name, Vector2(x, r.position.y + 108), 4, Color(it.color))
 		words("Evolves " + it.name if evo else "New" if l == 0 else "Level %d" % (l + 1), Vector2(x, r.position.y + 144), 2, Atlas.PAL.y if evo or l == 0 else Atlas.PAL.c)
 		var y := r.position.y + 171
-		for line in _wrap(it.blurb, 234, 2):
+		for line in _wrap(it.grown if evo else it.blurb, 234, 2):
 			words(line, Vector2(x, y), 2, Atlas.PAL.T)
 			y += 18
 		if it.partner != "" and not evo:

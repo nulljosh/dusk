@@ -2,10 +2,10 @@ class_name Rules
 ## Items, enemies, perks and heroes. Numbers only, no drawing.
 
 const ITEMS := {
-	"bolt": {name = "Bolt", partner = "haste", evolved = "Storm", blurb = "Fires at the closest enemy", color = "f7c948"},
-	"blades": {name = "Blades", partner = "boots", evolved = "Halo", blurb = "Blades circle around you", color = "f4f0e6"},
-	"aura": {name = "Aura", partner = "heart", evolved = "Blight", blurb = "Burns anything near you", color = "6fbf5a"},
-	"nova": {name = "Nova", partner = "might", evolved = "Sunburst", blurb = "Bursts in every direction", color = "d98232"},
+	"bolt": {name = "Bolt", partner = "haste", evolved = "Storm", blurb = "Fires at the closest enemy", grown = "Five at once, straight through", color = "f7c948"},
+	"blades": {name = "Blades", partner = "boots", evolved = "Halo", blurb = "Blades circle around you", grown = "Ten blades, further out", color = "f4f0e6"},
+	"aura": {name = "Aura", partner = "heart", evolved = "Blight", blurb = "Burns anything near you", grown = "Twice as wide, and kills heal you", color = "6fbf5a"},
+	"nova": {name = "Nova", partner = "might", evolved = "Sunburst", blurb = "Bursts in every direction", grown = "Thirty sparks that pass through", color = "d98232"},
 	"might": {name = "Might", partner = "", evolved = "", blurb = "+15% damage", color = "6f9bff"},
 	"haste": {name = "Haste", partner = "", evolved = "", blurb = "Weapons fire 8% faster", color = "6f9bff"},
 	"boots": {name = "Boots", partner = "", evolved = "", blurb = "Move 8% faster", color = "6f9bff"},
