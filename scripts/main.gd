@@ -1078,7 +1078,7 @@ func _menu() -> void:
 		sprite(hud, HERO_ART[n], [1, 0, 2, 0][int(clock * 6) % 4] if on else 0, Vector2(x, top + 48), false, shut, Atlas.PAL.k if shut else Color.WHITE)
 		hud.draw_set_transform(Vector2.ZERO)
 		words(ask("%d " % (n + 1), "") + Rules.HEROES[n].name, Vector2(x, top + 90), 3, Atlas.PAL.y if on else Atlas.PAL.T)
-		words("Last 5 minutes" if shut else Rules.ITEMS[Rules.HEROES[n].item].name, Vector2(x, top + 114), 2, Atlas.PAL.c if on else Atlas.PAL.S)
+		words("Last 5:00" if shut else Rules.ITEMS[Rules.HEROES[n].item].name, Vector2(x, top + 114), 2, Atlas.PAL.c if on else Atlas.PAL.S)
 	var step := 45 if tall else 27
 	var shop := Rect2(mid.x - 306, top + 150, 612, 54 + 4 * step)
 	panel(shop, Atlas.PAL.V)
