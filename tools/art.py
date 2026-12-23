@@ -1120,6 +1120,49 @@ def field(w=520, h=300, bats=True):
     return g
 
 
+def marsh(w=520, h=300):
+    """The Marsh at last light: a low moon, black water, reeds and a far lamp."""
+    g = Grid(w, h)
+    horizon = int(h * .6)
+    sky(g, horizon - 2, int(w * .5), 46, "qBbbmmmvvnnnn", "iiccqq")
+    r = 11
+    for _ in range(80):
+        r = r * 16807 % 2147483647
+        x, y = r % w, r // w % int(h * .5)
+        if g.px[x, y] in "nv":
+            g.set(x, y, "l" if r % 3 else "i")
+    hill(g, horizon - 6, 7, .019, .6, "m", "g")
+    for i, x in enumerate((30, 52, 88, 372, 402, 431, 476)):  # a line of dead firs
+        top = next(y for y in range(h) if g.px[x, y] == "g")
+        tall = 26 + (i * 13) % 22
+        for y in range(tall):
+            half = int(y * .22 + (y % 5) * .7)
+            for a in range(-half, half + 1):
+                g.set(x + a, top - tall + y + 2, "m")
+    for y in range(horizon, h):  # water: the sky again, broken into strips
+        for x in range(w):
+            wave = math.sin(y * .9 + math.sin(x * .05 + y) * 1.4)
+            src = g.px.get((x + int(wave * 2), max(0, 2 * horizon - y - (y - horizon) // 2)), "n")
+            dark = {"q": "B", "B": "b", "i": "q", "c": "q", "b": "m", "m": "n", "g": "m", "v": "n", "n": "k", "l": "n"}
+            g.set(x, y, dark.get(src, "k") if (y * 7 + x // 23) % 9 else src if src in "qi" else dark.get(src, "k"))
+    boat = SPRITES["ferryman"][0]
+    small = Grid(boat.w, boat.h)
+    small.px = {p: "k" if c not in "qci" else "c" if c in "ci" else "q" for p, c in boat.px.items()}
+    put(g, small, int(w * .80), horizon + 34)
+    hill(g, h - 34, 5, .02, 1.7, "k", "m")
+    for i in range(46):  # reeds along the near bank
+        x = (i * 83 + 17) % w
+        base = next(y for y in range(h - 60, h) if g.px[x, y] in "mk" and g.px.get((x, y + 1)) == "k")
+        tall = 14 + (i * 29) % 26
+        for y in range(tall):
+            g.set(x + int((y / tall) ** 2 * ((i % 5) - 2) * 2), base - y, "k")
+        if i % 3 == 0:
+            for y in range(6):
+                for a in (0, 1):
+                    g.set(x + int(((i % 5) - 2) * 2) + a, base - tall - y + 2, "h" if y else "k")
+    return g
+
+
 # --- Icon: one face against one sun. 64 by 64. ---
 
 def icon():
@@ -1295,6 +1338,8 @@ def main():
     word, art, ico = wordmark(), field(), icon()
     png(ROOT / "art/wordmark.png", word.w, word.h, look(word))
     png(ROOT / "art/title.png", art.w, art.h, look(art))
+    wet = marsh()
+    png(ROOT / "art/title_marsh.png", wet.w, wet.h, look(wet))
     (ROOT / "icon.svg").write_text(svg(ico, 1024, 832, 186))
 
     out = ["class_name Atlas", "## Written by tools/art.py. Do not edit.", "", f"const FLASH := {h}", "const SPRITES := {"]
@@ -1315,6 +1360,7 @@ def main():
         bg = (52, 38, 84, 255)
         png(d / "sheet.png", 256, h, lambda x, y: (*RGB[px[x, y]], 255) if (x, y) in px else bg, 5)
         png(d / "title.png", art.w, art.h, look(art), 2)
+        png(d / "marsh.png", wet.w, wet.h, look(wet), 2)
         png(d / "word.png", word.w, word.h, look(word, bg), 8)
         png(d / "icon.png", 64, 64, look(ico), 10)
         png(d / "font.png", fx, 6, lambda x, y: (255, 255, 255, 255) if (x, y) in fpx else bg, 4)
