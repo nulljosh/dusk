@@ -213,7 +213,8 @@ func _unhandled_input(e: InputEvent) -> void:
 		focus = -1
 	var in_menu := sim.state != Sim.State.PLAYING
 	for way: Array in [["ui_left", Vector2.LEFT], ["ui_right", Vector2.RIGHT], ["ui_up", Vector2.UP], ["ui_down", Vector2.DOWN]]:
-		if in_menu and e.is_action_pressed(way[0]):
+		# Once per push: a held stick sends an event every frame.
+		if in_menu and e.is_action(way[0]) and Input.is_action_just_pressed(way[0]):
 			_move_focus(way[1])
 			return
 	if e is InputEventJoypadButton and e.pressed:
@@ -224,7 +225,8 @@ func _unhandled_input(e: InputEvent) -> void:
 		elif e.button_index == JOY_BUTTON_A and in_menu:
 			press(buttons[focus].key if focus >= 0 and focus < buttons.size() else KEY_SPACE)
 	elif e is InputEventKey and e.pressed and not e.echo:
-		var on_button: bool = e.physical_keycode == KEY_ENTER and focus >= 0 and focus < buttons.size()
+		var picks: bool = e.physical_keycode == KEY_ENTER or (e.physical_keycode == KEY_SPACE and sim.state == Sim.State.LEVEL_UP)
+		var on_button: bool = picks and focus >= 0 and focus < buttons.size()
 		press(buttons[focus].key if on_button else e.physical_keycode)
 	elif e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
 		for b in buttons:
