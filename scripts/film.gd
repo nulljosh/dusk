@@ -40,12 +40,14 @@ func _start(run_seed: int, hero: int, field := 0) -> Sim:
 	g.quiet = true
 	g.hero = hero
 	g.field = field
+	if field == 1:
+		g.perks = {health = 3, damage = 3}  # what the coins from beating the Warden buy
 	g.start(run_seed)
 	return g
 
 
 func _winner(field := 0) -> Array:
-	for s in range(1, 20):
+	for s in range(1, 40):
 		var g := _start(s, (s + field * 2) % 4, field)
 		_until(g, 760)
 		print("seed %d: %s at %s, %d kills" % [s, Sim.State.keys()[g.state], Rules.stamp(g.t), g.kills])
