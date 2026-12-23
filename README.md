@@ -12,7 +12,7 @@ WASD or arrows to move. 1, 2, 3 or click to pick an upgrade. P or Esc to pause. 
 
 The first time you press Play you get a one minute lesson, and How to play brings it back.
 
-Pick a hero with 1 to 4: Mage, Knight, Witch, or the Ranger once the Warden has fallen. Each has their own first weapon. Kills earn coins, and coins buy upgrades you keep (5 to 8 on the title screen). Tab changes the field, O opens settings, B opens the almanac. A game pad works everywhere.
+Pick a hero with 1 to 4: Mage, Knight, Witch, or the Ranger once you have lasted five minutes. Each has their own first weapon. Kills earn coins, and coins buy upgrades you keep (5 to 8 on the title screen). Tab changes the field, O opens settings, B opens the almanac. A game pad works everywhere.
 
 Hearts heal, magnets pull in every gem, bombs clear the screen. Lantern Jacks drop chests. Shoot a powder keg to set it off, or touch it to light the fuse and run. One lost thing turns up in every run, and the almanac keeps it. Get a weapon to level 5 and own its partner (shown on the card) and it can evolve.
 

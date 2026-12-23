@@ -19,6 +19,7 @@ const STAIN := {bat = "v", ghoul = "g", bones = "T", brute = "w", elite = "o", w
 	wisp = "B", mudling = "h", mudlet = "h", snag = "m", toad = "g", ferryman = "b"}
 const MARKS := 260
 const THUMB := 66.0  # how far a finger drags for full speed
+const RANGER_AT := 300  # seconds
 const SPLASH := 3.4  # seconds. Any key skips it
 const LOG := "user://runs.log"
 const SHADOW := {bat = "shadow_s", ghoul = "shadow_s", bones = "shadow_s", brute = "shadow_m", elite = "shadow_l", warden = "shadow_xl",
@@ -52,6 +53,7 @@ var buttons: Array[Dictionary] = []
 var focus := -1  # the button the pad or arrows are on, -1 while the mouse leads
 var settings := false
 var almanac := false
+var news: PackedStringArray = []  # what the last run opened
 var screen := "splash"  # while no run is on: splash, main or hero
 var splash_t := 0.0
 var lesson: Lesson
@@ -197,11 +199,15 @@ func advance(dt: float) -> void:
 		for id: String in tally:
 			save.set_value("dusk", "met_" + id, num("met_" + id) + tally[id])
 		tally.clear()
+		var had := unlocked()
 		if sim.state == Sim.State.WON:
 			save.set_value("dusk", "won_%d" % sim.field, 1)
 		_log()
 		save.set_value("dusk", "best", maxi(num("best"), int(sim.t)))
 		put("coins", num("coins") + gain)
+		for what in unlocked():
+			if what not in had:
+				news.append(what)
 
 
 ## One line a run, on this computer only, so a playtest can be read afterwards. Keeps the last 200.
@@ -465,14 +471,17 @@ func press(key: Key) -> void:
 		settings = true
 		focus = -1
 	elif menu and n >= 0 and n < 4:
-		if n < 3 or open_marsh():
+		if open_hero(n):
 			sim.hero = n
 			put("hero", n)
 	elif menu and n >= 4 and n < 8:
 		buy(Rules.PERKS.keys()[n - 4])
 	elif menu and key == KEY_TAB:
-		if open_marsh():
-			put("field", 1 - num("field"))
+		var next := (num("field") + 1) % Rules.FIELDS.size()
+		press((KEY_F1 + (next if open_field(next) else 0)) as Key)
+	elif menu and key >= KEY_F1 and key < KEY_F1 + Rules.FIELDS.size():
+		if open_field(key - KEY_F1) and num("field") != key - KEY_F1:
+			put("field", key - KEY_F1)
 			sound.play("click", clock)
 	elif menu and key == KEY_B:
 		almanac = true
@@ -486,6 +495,7 @@ func press(key: Key) -> void:
 		new_run()
 		last_print = Vector2.ZERO
 		tally.clear()
+		news.clear()
 		paid = 0
 		focus = -1
 		sim.field = num("field")
@@ -528,9 +538,26 @@ func end_lesson() -> void:
 	screen = "hero"
 
 
-## The Marsh and the Ranger open when the Warden falls.
-func open_marsh() -> bool:
-	return num("won_0") > 0
+## Each field opens when the boss of the one before it falls.
+func open_field(n: int) -> bool:
+	return n == 0 or num("won_%d" % (n - 1)) > 0
+
+
+## The Ranger joins whoever lasts five minutes, so a first night can end with something new.
+func open_hero(n: int) -> bool:
+	return n < 3 or num("best") >= RANGER_AT or num("won_0") > 0
+
+
+## Everything that is open right now, by name. Compared before and after a run.
+func unlocked() -> PackedStringArray:
+	var all := PackedStringArray()
+	for n in Rules.HEROES.size():
+		if open_hero(n):
+			all.append("The %s will fight with you" % Rules.HEROES[n].name)
+	for n in Rules.FIELDS.size():
+		if open_field(n):
+			all.append("%s is open" % Rules.FIELDS[n].name)
+	return all
 
 
 func buy(p: String) -> void:
@@ -884,6 +911,13 @@ func _draw_hud() -> void:
 			words("%s   level %d   %d kills%s" % [Rules.stamp(sim.t), sim.level, sim.kills, coins], Vector2(mid.x, mid.y - 222), 2 if tall else 3)
 			if not filming:
 				_menu()
+				if not settings and not almanac:
+					for n in news.size():
+						var line := news[n]
+						var w := width(line, 3) + 48
+						var box := Rect2(mid.x - w / 2, mid.y - 354 - n * 57, w, 48)
+						panel(box, Atlas.PAL.a, Atlas.PAL.w)
+						words(line, box.get_center() - Vector2(0, 9), 3, Atlas.PAL.y)
 				if won and not settings and not almanac:
 					var on := Rect2(mid.x - 210, mid.y - 189, 420, 39)
 					panel(on, Atlas.PAL.c if button(on, KEY_E) else Atlas.PAL.a, Atlas.PAL.v)
@@ -1035,7 +1069,7 @@ func _menu() -> void:
 		_almanac()
 		return
 	for n in 4:
-		var shut := n == 3 and not open_marsh()
+		var shut := not open_hero(n)
 		var on := n == sim.hero
 		var r := Rect2(mid.x - 306 + n * 156, top, 144, 135)
 		var hot := button(r, (KEY_1 + n) as Key)
@@ -1044,7 +1078,7 @@ func _menu() -> void:
 		sprite(hud, HERO_ART[n], [1, 0, 2, 0][int(clock * 6) % 4] if on else 0, Vector2(x, top + 48), false, shut, Atlas.PAL.k if shut else Color.WHITE)
 		hud.draw_set_transform(Vector2.ZERO)
 		words(ask("%d " % (n + 1), "") + Rules.HEROES[n].name, Vector2(x, top + 90), 3, Atlas.PAL.y if on else Atlas.PAL.T)
-		words("Beat Warden" if shut else Rules.ITEMS[Rules.HEROES[n].item].name, Vector2(x, top + 114), 2, Atlas.PAL.c if on else Atlas.PAL.S)
+		words("Last 5 minutes" if shut else Rules.ITEMS[Rules.HEROES[n].item].name, Vector2(x, top + 114), 2, Atlas.PAL.c if on else Atlas.PAL.S)
 	var step := 45 if tall else 27
 	var shop := Rect2(mid.x - 306, top + 150, 612, 54 + 4 * step)
 	panel(shop, Atlas.PAL.V)
@@ -1068,12 +1102,23 @@ func _menu() -> void:
 		words("Full" if full else "%d coins" % Rules.perk_cost(l), Vector2(shop.end.x - 18, y), 2, colour, 1)
 		n += 1
 	top = shop.end.y - 312
-	var where := Rect2(mid.x - 306, top + 330, 300, 54)
-	var go := Rect2(mid.x + 6, top + 330, 300, 54)
-	panel(where, Atlas.PAL.c if button(where, KEY_TAB) else Atlas.PAL.V, Atlas.PAL.n)
-	words(ask("Tab  ", "") + Rules.FIELDS[num("field")].name, where.get_center() - Vector2(0, 9), 3, Atlas.PAL.c if open_marsh() else Atlas.PAL.S)
+	# Every field is on show, so you can see there is more to reach.
+	var gap := 12
+	var wide := (612.0 - gap * (Rules.FIELDS.size() - 1)) / Rules.FIELDS.size()
+	for f in Rules.FIELDS.size():
+		var r := Rect2(mid.x - 306 + f * (wide + gap), top + 324, wide, 66)
+		var on := f == num("field")
+		var free := open_field(f)
+		var hot := button(r, (KEY_F1 + f) as Key)
+		panel(r, Atlas.PAL.y if on else Atlas.PAL.l if hot and free else Atlas.PAL.V, Atlas.PAL.v if on else Atlas.PAL.n)
+		sprite(hud, Rules.FIELDS[f].boss, 0, Vector2(r.position.x + 42, r.get_center().y), false, not free, Color.WHITE if free else Atlas.PAL.k, 1.0)
+		hud.draw_set_transform(Vector2.ZERO)
+		words(Rules.FIELDS[f].name, r.position + Vector2(84, 15), 3, Atlas.PAL.y if on else Atlas.PAL.c if free else Atlas.PAL.S, 0)
+		words(Rules.FIELDS[f].boss_name if free else "Beat %s" % String(Rules.FIELDS[f - 1].boss_name).replace("The", "the"), r.position + Vector2(84, 42), 2, Atlas.PAL.T if free else Atlas.PAL.S, 0)
+	var go := Rect2(mid.x - 306, top + 402, 612, 54)
 	panel(go, Atlas.PAL.c if button(go, KEY_SPACE) else Atlas.PAL.y, Atlas.PAL.w)
 	words(ask("Space to start", "Start"), go.get_center() - Vector2(0, 9), 3)
+	top += 66
 	words("Drag anywhere to move. You attack on your own." if touch else "WASD, arrows or a pad to move. You attack on your own.", Vector2(mid.x, top + 402), 2, Atlas.PAL.T)
 	for side: Array in [[-1, KEY_ESCAPE, ask("Esc for the menu", "Menu")], [0, KEY_O, ask("O for settings", "Settings")], [1, KEY_B, ask("B for the almanac", "Almanac")]]:
 		var more := Rect2(mid.x + side[0] * 206 - 100, top + 426, 200, 54) if touch else Rect2(mid.x + side[0] * 204 - 100, top + 420, 200, 26)
