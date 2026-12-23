@@ -3,7 +3,7 @@ extends RefCounted
 ## The bot plays one winning run on camera. Run with --write-movie so every frame is saved at a steady 60.
 
 const DT := 1.0 / 60
-## Clock, hero, level, build, and for the Warden the attack to show.
+## Clock, hero, level, build, the boss attack to show, and the field (0 if left out).
 const SCENES := [
 	[20.0, 0, 3, {bolt = 2}],
 	[110.0, 1, 12, {blades = 3, bolt = 2, boots = 1}],
@@ -12,6 +12,11 @@ const SCENES := [
 	[560.0, 1, 58, {blades = 6, boots = 4, bolt = 6, haste = 5, nova = 5, aura = 4, might = 3}],
 	[626.0, 0, 64, {bolt = 6, haste = 5, blades = 5, aura = 3, heart = 3}, "ring"],
 	[627.0, 2, 64, {aura = 6, heart = 5, nova = 5, bolt = 4}, "charge"],
+	[25.0, 3, 4, {boomerang = 2}, "", 1],
+	[250.0, 3, 25, {boomerang = 4, flare = 3, magnet = 2}, "", 1],
+	[430.0, 0, 44, {bolt = 5, flare = 6, wick = 3, boomerang = 3, aura = 3}, "", 1],
+	[628.0, 3, 64, {boomerang = 6, magnet = 5, flare = 5, blades = 3}, "spiral", 1],
+	[629.0, 1, 64, {blades = 6, boots = 5, flare = 4, bolt = 4}, "drag", 1],
 ]
 
 var main: Node2D
@@ -108,11 +113,22 @@ func shots(m: Node2D, dir: String) -> void:
 	main.settings = true
 	await snap(dir + "/settings.png")
 	main.settings = false
+	main.save.set_value("dusk", "won_0", 1)
+	main.save.set_value("dusk", "field", 1)
+	await snap(dir + "/title_marsh.png")
+	for id in ["bat", "ghoul", "bones", "brute", "elite", "warden", "croaker", "wisp"]:
+		main.save.set_value("dusk", "met_" + id, id.length() * 137)
+	for id in ["bolt", "aura", "flare"]:
+		main.save.set_value("dusk", "made_" + id, 1)
+	main.almanac = true
+	await snap(dir + "/almanac.png")
+	main.almanac = false
 	var g: Sim
 	for n in SCENES.size():
 		var scene: Array = SCENES[n]
 		var t: float = scene[0]
 		g = _start(n + 1, scene[1])
+		g.field = scene[5] if scene.size() > 5 else 0
 		# Start a little early with a likely build, and let the crowd arrive. The bot cannot die here.
 		g.t = maxf(0, t - 25)
 		g.elites = int(g.t / 120)
@@ -128,16 +144,16 @@ func shots(m: Node2D, dir: String) -> void:
 			g.plan = scene[4]
 			g.plan_t = 0.4
 			g.plan_dir = (g.pos - g.boss.pos).normalized()
-			if scene[4] == "ring":
+			if scene[4] in ["ring", "spiral", "drag"]:
 				g.plan_t = 0.05
 		while g.state == Sim.State.LEVEL_UP:
 			g.bot(true)
 		g.quiet = false
-		for i in 20 if t > Sim.RUN_LENGTH else 12:
+		for i in (70 if scene[4] == "spiral" else 24) if t > Sim.RUN_LENGTH else 12:
 			_nudge(g)
 			main.animate(DT)
 		g.quiet = true
-		await snap("%s/field_%03d.png" % [dir, t])
+		await snap("%s/%s_%03d.png" % [dir, ["field", "marsh"][g.field], t])
 	g.state = Sim.State.PAUSED
 	await snap(dir + "/paused.png")
 	g.state = Sim.State.WON
