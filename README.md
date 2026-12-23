@@ -2,7 +2,7 @@
 
 ![version](https://img.shields.io/badge/version-v0.2.0-blue) [![check](https://github.com/nulljosh/dusk/actions/workflows/check.yml/badge.svg)](https://github.com/nulljosh/dusk/actions/workflows/check.yml) ![license](https://img.shields.io/badge/license-Apache%202.0-green)
 
-Dusk is a small survivors game. You move, your weapons fire on their own, and the crowd keeps growing. Last ten minutes, from sundown to the red moon, then kill the Warden and let the sun out.
+Dusk is a small survivors game. You move, your weapons fire on their own, and the crowd keeps growing. Last ten minutes, from sundown to the red moon, then kill the Warden and let the sun out. Beat it and the Marsh opens: new water, new enemies, and the Ferryman.
 
 <img src="docs/brand/social.png" width="720" alt="Dusk: three heroes and a crowd of monsters under a setting sun">
 
@@ -10,9 +10,9 @@ Dusk is a small survivors game. You move, your weapons fire on their own, and th
 
 WASD or arrows to move. 1, 2, 3 or click to pick an upgrade. P or Esc to pause. M turns the music off.
 
-Pick a hero with 1, 2 or 3: Mage, Knight or Witch, each with their own first weapon. Kills earn coins, and coins buy upgrades you keep (4 to 7 on the title screen).
+Pick a hero with 1 to 4: Mage, Knight, Witch, or the Ranger once the Warden has fallen. Each has their own first weapon. Kills earn coins, and coins buy upgrades you keep (5 to 8 on the title screen). Tab changes the field, O opens settings, B opens the almanac. A game pad works everywhere.
 
-Hearts heal, magnets pull in every gem, bombs clear the screen. Lantern Jacks drop chests. Get a weapon to level 5 and own its partner (shown on the card) and it can evolve.
+Hearts heal, magnets pull in every gem, bombs clear the screen. Lantern Jacks drop chests. Shoot a powder keg to set it off, or touch it to light the fuse and run. One lost thing turns up in every run, and the almanac keeps it. Get a weapon to level 5 and own its partner (shown on the card) and it can evolve.
 
 ## Build
 

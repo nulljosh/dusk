@@ -1,6 +1,6 @@
 extends Node2D
 ## Window, input, saves, music and all drawing. The game itself is sim.gd.
-## Flags after `--`: --check, --shots DIR, --film trailer|run (with --write-movie).
+## Flags after `--`: --demo [FIELD] (the bot plays in the window), --check, --shots DIR, --film trailer|run (with --write-movie).
 
 const S := 3.0  # screen pixels per art pixel, everywhere in the field
 const SHEET := preload("res://art/sprites.png")
@@ -36,6 +36,8 @@ var props_mat := ShaderMaterial.new()
 var view := Vector2(1280, 800)
 var clock := 0.0
 var filming := false  # the bot is playing: no saves, no menus
+var demo := false
+var held := 0.0  # how long the demo has shown the cards
 var caption := ""
 var gain := 0  # coins from the run that just ended
 var fx: Array[Dictionary] = []
@@ -87,7 +89,9 @@ func _ready() -> void:
 
 	var film := args.find("--film")
 	var shots := args.find("--shots")
-	filming = film >= 0 or shots >= 0
+	var show := args.find("--demo")
+	demo = show >= 0
+	filming = film >= 0 or shots >= 0 or demo
 	if not filming:
 		save.load(SAVE)
 		sim.hero = clampi(num("hero"), 0, 3)
@@ -99,6 +103,10 @@ func _ready() -> void:
 		get_window().min_size = Vector2i(Vector2(800, 520) * k)
 	_apply()
 	music.play()
+	if demo:
+		sim.field = int(args[show + 1]) if args.size() > show + 1 else 0
+		sim.hero = 3 if sim.field else 1
+		sim.start(Time.get_ticks_usec())
 	if film >= 0:
 		camera_man = Film.new()
 		camera_man.play(self, args[film + 1])
@@ -130,6 +138,13 @@ func put(key: String, v: int) -> void:
 
 func _process(dt: float) -> void:
 	view = get_viewport_rect().size
+	if demo:
+		held = held + dt if sim.state == Sim.State.LEVEL_UP else 0.0
+		if sim.state == Sim.State.PLAYING or held > 0.8:
+			held = 0.0
+			sim.bot(true)
+			if sim.state == Sim.State.PLAYING:
+				advance(minf(dt, 0.05))
 	if not filming:
 		if sim.state == Sim.State.PLAYING:
 			var stick := Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
@@ -281,8 +296,9 @@ func _react(e: Dictionary) -> void:
 		"boom":
 			shake = maxf(shake, 0.8)
 			fx.append({what = "ring", pos = e.pos, vel = Vector2.ZERO, life = 0.35, age = 0.0, reach = e.extra})
-			for i in 7:
-				puff("blast", e.pos + (Vector2.from_angle(i / 6.0 * TAU) * 66 if i < 6 else Vector2.ZERO), 0.32)
+			for i in 9:
+				puff("blast", e.pos + Vector2.from_angle(i * 2.4) * (i * 13.0), 0.24 + i * 0.02)
+				fx[-1].age = i * -0.025
 			mark(e.pos, Color(Atlas.PAL.k, 0.6), 5)
 		"take":
 			if e.extra == "keepsake" and not filming:
@@ -537,6 +553,8 @@ func _draw_stage() -> void:
 		sprite(stage, "flare", 0, f.from.lerp(f.pos, k) - Vector2(0, sin(k * PI) * 90) - cam)
 	for f in fx:
 		var k: float = f.age / f.life
+		if k < 0:
+			continue
 		match f.what:
 			"ring":
 				circle(f.pos - cam, f.reach * sqrt(k), int(f.reach / 3), Atlas.PAL.y if k < 0.5 else Atlas.PAL.o)
@@ -757,7 +775,7 @@ func _draw_hud() -> void:
 			_dim(0.45 if won else 0.62)
 			words("You made it to dawn" if won else "You died", Vector2(mid.x, mid.y - 290), 8, Atlas.PAL.y if won else Atlas.PAL.r)
 			if not won and Rules.NAMES.has(sim.killer):
-				words("%s got you" % Rules.NAMES[sim.killer], Vector2(mid.x, mid.y - 186), 2, Atlas.PAL.T)
+				words("%s got you" % (Rules.NAMES[sim.killer] if Rules.KINDS[sim.killer].tier == 2 else "A " + Rules.NAMES[sim.killer]), Vector2(mid.x, mid.y - 186), 2, Atlas.PAL.T)
 			var coins := "" if filming else "   +%d coins" % gain
 			words("%s   level %d   %d kills%s" % [Rules.stamp(sim.t), sim.level, sim.kills, coins], Vector2(mid.x, mid.y - 222), 3)
 			if not filming:

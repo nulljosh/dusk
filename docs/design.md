@@ -40,6 +40,7 @@ The ground changes fully. Enemies take a light tint. Heroes, gems and weapons ne
 - Every enemy has its own outline shape: bat wide, ghoul hunched, bones thin, brute square.
 - Shadows are drawn first, then gems, then the crowd sorted by height, then your weapons.
 - The aura is part of the ground, under everyone's feet.
+- Stains take a dark colour from whoever left them, at 55%, under the shadows. The oldest of 260 goes first. Never bright enough to be mistaken for a gem.
 
 ## Motion
 | What | Time |
@@ -49,6 +50,7 @@ The ground changes fully. Enemies take a light tint. Heroes, gems and weapons ne
 | Bat | 3 frames, 110 ms |
 | Hit flash | 80 ms |
 | Death | 90 ms squash, then a 300 ms puff |
+| Big kill | Half a second at quarter speed |
 | Screen shake | Bites a little, bombs and big kills more |
 
 ## Panels and words

@@ -19,6 +19,9 @@ Done when the second field feels like a new place, not a new colour.
 - [ ] A fourth hero, the Ranger, and two new weapons that evolve
 - [ ] The Almanac: everything you have met and made, with what is still missing
 - [ ] After dawn: keep playing past the win for as long as you last
+- [ ] Marks: stains and boot prints, so a field remembers the fight
+- [ ] Powder kegs: shoot one, or light it and run
+- [ ] Keepsakes: eight lost things, one a run, each with a line of story
 
 ## 3 to 10
 3. Play it on a web page
