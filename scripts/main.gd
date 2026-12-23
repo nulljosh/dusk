@@ -111,7 +111,8 @@ func _ready() -> void:
 		if k > 1:
 			get_window().size = Vector2i(view * k)
 			get_window().move_to_center()
-		get_window().min_size = Vector2i(Vector2(800, 520) * k)
+		if not (OS.has_feature("web") or OS.has_feature("mobile")):
+			get_window().min_size = Vector2i(Vector2(800, 520) * k)
 	_fit()
 	get_window().size_changed.connect(_fit)
 	_apply()
@@ -135,6 +136,7 @@ func _fit() -> void:
 	w.content_scale_size = Vector2i(660, 1000) if up else Vector2i(ProjectSettings.get_setting("display/window/size/viewport_width"), ProjectSettings.get_setting("display/window/size/viewport_height"))
 	thumb = -1
 	thumb_dir = Vector2.ZERO
+	touch = touch or up
 
 
 func num(key: String) -> int:
@@ -772,6 +774,11 @@ func icon(what: String, at: Vector2, k := S, tint := Color.WHITE) -> void:
 	hud.draw_set_transform(Vector2.ZERO)
 
 
+## What a button says: fingers have no Esc key.
+func ask(keys: String, finger: String) -> String:
+	return finger if touch else keys
+
+
 func button(r: Rect2, key: Key) -> bool:
 	buttons.append({rect = r, key = key})
 	if focus >= 0:
@@ -790,7 +797,8 @@ func _draw_hud() -> void:
 		var art := scene.get_size() * maxf(S, ceilf(maxf(view.x / scene.get_width(), view.y / scene.get_height())))
 		hud.draw_texture_rect(scene, Rect2(((view - art) / 2).round(), art), false)
 		var word := WORDMARK.get_size() * 6
-		hud.draw_texture_rect(WORDMARK, Rect2(Vector2(mid.x - word.x / 2, mid.y - 350).round(), word), false)
+		if not (tall and almanac):  # that page needs the whole screen
+			hud.draw_texture_rect(WORDMARK, Rect2(Vector2(mid.x - word.x / 2, mid.y - 350).round(), word), false)
 		if filming:
 			if caption == "":
 				words("Survive ten minutes. Then kill %s." % String(Rules.FIELDS[sim.field].boss_name).replace("The", "the"), Vector2(mid.x, mid.y + 180), 3)
@@ -857,15 +865,15 @@ func _draw_hud() -> void:
 			_cards()
 		Sim.State.PAUSED:
 			_dim()
-			words("Paused", mid - Vector2(0, 210), 8)
+			words("Paused", mid - Vector2(0, 282 if tall else 210), 8)
 			_settings_rows(mid.y - 120)
-			if touch:
-				panel(Rect2(mid.x - 110, mid.y + 153, 220, 38), Atlas.PAL.V)
 			var go := Rect2(mid.x - 150, mid.y + 90, 300, 54)
 			panel(go, Atlas.PAL.c if button(go, KEY_SPACE) else Atlas.PAL.y, Atlas.PAL.w)
-			words("Space to go on", go.get_center() - Vector2(0, 9), 3)
-			var leave := Rect2(mid.x - 110, mid.y + 159, 220, 26)
-			words("Q for the main menu", Vector2(mid.x, mid.y + 166), 2, Atlas.PAL.c if button(leave, KEY_Q) else Atlas.PAL.l)
+			words(ask("Space to go on", "Keep going"), go.get_center() - Vector2(0, 9), 3)
+			var leave := Rect2(mid.x - 150, mid.y + 159, 300, 54) if touch else Rect2(mid.x - 110, mid.y + 159, 220, 26)
+			if touch:
+				panel(leave, Atlas.PAL.V)
+			words(ask("Q for the main menu", "Main menu"), leave.get_center() - Vector2(0, 6), 2, Atlas.PAL.c if button(leave, KEY_Q) else Atlas.PAL.l)
 		Sim.State.DEAD, Sim.State.WON:
 			var won := sim.state == Sim.State.WON
 			_dim(0.45 if won else 0.62)
@@ -879,7 +887,7 @@ func _draw_hud() -> void:
 				if won and not settings and not almanac:
 					var on := Rect2(mid.x - 210, mid.y - 189, 420, 39)
 					panel(on, Atlas.PAL.c if button(on, KEY_E) else Atlas.PAL.a, Atlas.PAL.v)
-					words("E to stay out past dawn", on.get_center() - Vector2(0, 9), 3, Atlas.PAL.y)
+					words(ask("E to stay out past dawn", "Stay out past dawn"), on.get_center() - Vector2(0, 9), 3, Atlas.PAL.y)
 	if lesson != null and sim.state in [Sim.State.PLAYING, Sim.State.LEVEL_UP]:
 		_lesson_line()
 	if touch and sim.state == Sim.State.PLAYING:
@@ -1010,7 +1018,7 @@ func _lesson_line() -> void:
 	for i in Lesson.LINES.size():
 		hud.draw_rect(Rect2(view.x / 2 - 51 + i * 18, box.position.y + 51, 12, 6), Atlas.PAL.a if i < lesson.at else Atlas.PAL.c if i == lesson.at else Atlas.PAL.v)
 	var skip := Rect2(view.x / 2 - 90, view.y - 66, 180, 26)
-	words("Tab to skip", Vector2(view.x / 2, view.y - 57), 2, Atlas.PAL.c if button(skip, KEY_TAB) else Atlas.PAL.l)
+	words("Tap to skip" if touch else "Tab to skip", Vector2(view.x / 2, view.y - 57), 2, Atlas.PAL.c if button(skip, KEY_TAB) else Atlas.PAL.l)
 
 
 ## Pick a hero, spend coins, start. Shared by the title and the end screens.
@@ -1021,7 +1029,7 @@ func _menu() -> void:
 		_settings_rows(top + 60)
 		var back := Rect2(mid.x - 150, top + 270, 300, 54)
 		panel(back, Atlas.PAL.c if button(back, KEY_ESCAPE) else Atlas.PAL.y, Atlas.PAL.w)
-		words("Esc to go back", back.get_center() - Vector2(0, 9), 3)
+		words(ask("Esc to go back", "Back"), back.get_center() - Vector2(0, 9), 3)
 		return
 	if almanac:
 		_almanac()
@@ -1035,9 +1043,10 @@ func _menu() -> void:
 		var x := r.get_center().x
 		sprite(hud, HERO_ART[n], [1, 0, 2, 0][int(clock * 6) % 4] if on else 0, Vector2(x, top + 48), false, shut, Atlas.PAL.k if shut else Color.WHITE)
 		hud.draw_set_transform(Vector2.ZERO)
-		words("%d %s" % [n + 1, Rules.HEROES[n].name], Vector2(x, top + 90), 3, Atlas.PAL.y if on else Atlas.PAL.T)
+		words(ask("%d " % (n + 1), "") + Rules.HEROES[n].name, Vector2(x, top + 90), 3, Atlas.PAL.y if on else Atlas.PAL.T)
 		words("Beat Warden" if shut else Rules.ITEMS[Rules.HEROES[n].item].name, Vector2(x, top + 114), 2, Atlas.PAL.c if on else Atlas.PAL.S)
-	var shop := Rect2(mid.x - 306, top + 150, 612, 162)
+	var step := 45 if tall else 27
+	var shop := Rect2(mid.x - 306, top + 150, 612, 54 + 4 * step)
 	panel(shop, Atlas.PAL.V)
 	var coins := num("coins")
 	icon("coin", shop.position + Vector2(27, 24), 3)
@@ -1048,40 +1057,43 @@ func _menu() -> void:
 	for p: String in Rules.PERKS:
 		var l := num("perk_" + p)
 		var full := l >= Rules.PERK_TOP
-		var y := shop.position.y + 51 + n * 27
-		var hot := button(Rect2(shop.position.x + 6, y - 6, shop.size.x - 12, 26), (KEY_5 + n) as Key)
-		if hot:
-			hud.draw_rect(Rect2(shop.position.x + 6, y - 6, shop.size.x - 12, 26), Atlas.PAL.v)
+		var y := shop.position.y + 51 + n * step + (step - 27) / 2
+		var row := Rect2(shop.position.x + 6, y + 6 - (step - 1) / 2.0, shop.size.x - 12, step - 1)
+		if button(row, (KEY_5 + n) as Key):
+			hud.draw_rect(row, Atlas.PAL.v)
 		var colour: Color = Atlas.PAL.c if not full and coins >= Rules.perk_cost(l) else Atlas.PAL.S
-		words("%d  %s" % [n + 5, Rules.PERKS[p]], Vector2(shop.position.x + 18, y), 2, colour, 0)
+		words(ask("%d  " % (n + 5), "") + Rules.PERKS[p], Vector2(shop.position.x + 18, y), 2, colour, 0)
 		for i in Rules.PERK_TOP:
 			hud.draw_rect(Rect2(shop.position.x + 330 + i * 15, y, 12, 12), Atlas.PAL.a if i < l else Atlas.PAL.k)
 		words("Full" if full else "%d coins" % Rules.perk_cost(l), Vector2(shop.end.x - 18, y), 2, colour, 1)
 		n += 1
+	top = shop.end.y - 312
 	var where := Rect2(mid.x - 306, top + 330, 300, 54)
 	var go := Rect2(mid.x + 6, top + 330, 300, 54)
 	panel(where, Atlas.PAL.c if button(where, KEY_TAB) else Atlas.PAL.V, Atlas.PAL.n)
-	words("Tab  " + Rules.FIELDS[num("field")].name, where.get_center() - Vector2(0, 9), 3, Atlas.PAL.c if open_marsh() else Atlas.PAL.S)
+	words(ask("Tab  ", "") + Rules.FIELDS[num("field")].name, where.get_center() - Vector2(0, 9), 3, Atlas.PAL.c if open_marsh() else Atlas.PAL.S)
 	panel(go, Atlas.PAL.c if button(go, KEY_SPACE) else Atlas.PAL.y, Atlas.PAL.w)
-	words("Space to start", go.get_center() - Vector2(0, 9), 3)
+	words(ask("Space to start", "Start"), go.get_center() - Vector2(0, 9), 3)
 	words("Drag anywhere to move. You attack on your own." if touch else "WASD, arrows or a pad to move. You attack on your own.", Vector2(mid.x, top + 402), 2, Atlas.PAL.T)
-	for side: Array in [[-1, KEY_ESCAPE, "Esc for the menu"], [0, KEY_O, "O for settings"], [1, KEY_B, "B for the almanac"]]:
-		var more := Rect2(mid.x + side[0] * 204 - 100, top + 420, 200, 26)
-		words(side[2], Vector2(more.get_center().x, top + 427), 2, Atlas.PAL.c if button(more, side[1]) else Atlas.PAL.l)
+	for side: Array in [[-1, KEY_ESCAPE, ask("Esc for the menu", "Menu")], [0, KEY_O, ask("O for settings", "Settings")], [1, KEY_B, ask("B for the almanac", "Almanac")]]:
+		var more := Rect2(mid.x + side[0] * 206 - 100, top + 426, 200, 54) if touch else Rect2(mid.x + side[0] * 204 - 100, top + 420, 200, 26)
+		if touch:
+			panel(more, Atlas.PAL.V)
+		words(side[2], more.get_center() - Vector2(0, 6), 2, Atlas.PAL.c if button(more, side[1]) else Atlas.PAL.l)
 
 
 ## Everything you have met and made. A dark shape means not yet.
 func _almanac() -> void:
 	var mid := view / 2
 	var across := 4 if tall else 7
-	var box := Rect2(mid.x - 309, mid.y - 144, 618, 804) if tall else Rect2(mid.x - 480, mid.y - 144, 960, 456)
+	var box := Rect2(mid.x - 309, roundf(mid.y - 435), 618, 804) if tall else Rect2(mid.x - 480, mid.y - 144, 960, 456)
 	panel(box, Atlas.PAL.V)
 	var turn := Rect2(mid.x - 306, box.end.y + 12, 300, 54)
 	panel(turn, Atlas.PAL.c if button(turn, KEY_TAB) else Atlas.PAL.V, Atlas.PAL.n)
-	words("Tab  Keepsakes" if page == 0 else "Tab  Creatures", turn.get_center() - Vector2(0, 9), 3)
+	words(ask("Tab  ", "") + ("Keepsakes" if page == 0 else "Creatures"), turn.get_center() - Vector2(0, 9), 3)
 	var back := Rect2(mid.x + 6, box.end.y + 12, 300, 54)
 	panel(back, Atlas.PAL.c if button(back, KEY_ESCAPE) else Atlas.PAL.y, Atlas.PAL.w)
-	words("Esc to go back", back.get_center() - Vector2(0, 9), 3)
+	words(ask("Esc to go back", "Back"), back.get_center() - Vector2(0, 9), 3)
 	if page == 1:
 		for i in Rules.KEEPSAKES.size():
 			var has := num("kept_%d" % i) > 0
@@ -1118,15 +1130,17 @@ func _almanac() -> void:
 
 
 func _settings_rows(top: float) -> void:
-	var box := Rect2(view.x / 2 - 210, top, 420, 180)
+	var step := 57 if tall else 40  # a finger needs more room than a mouse
+	var box := Rect2(view.x / 2 - 210, top - 4 * (step - 40), 420, 20 + 4 * step)
+	top = box.position.y
 	panel(box, Atlas.PAL.V)
 	var n := 0
 	for id: String in SETTINGS:
-		var r := Rect2(box.position.x + 9, top + 12 + n * 40, box.size.x - 18, 36)
+		var r := Rect2(box.position.x + 9, top + 12 + n * step, box.size.x - 18, step - 4)
 		if button(r, (KEY_1 + n) as Key):
 			hud.draw_rect(r, Atlas.PAL.v)
-		var y := r.position.y + 9
-		words("%d  %s" % [n + 1, SETTINGS[id]], Vector2(r.position.x + 12, y), 3, Atlas.PAL.c, 0)
+		var y := roundf(r.get_center().y - 9)
+		words(ask("%d  " % (n + 1), "") + SETTINGS[id], Vector2(r.position.x + 12, y), 3, Atlas.PAL.c, 0)
 		if n < 2:
 			for i in 5:
 				var on := i < num(id) and not num("muted")

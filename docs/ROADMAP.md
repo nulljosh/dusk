@@ -27,7 +27,7 @@ Done when the second field feels like a new place, not a new colour.
 
 ## 3 to 10
 3. Play it on a web page
-4. Phone and tablet, one thumb
+4. Phone and tablet, one thumb (the browser version already plays on a phone, 2026-12-23; the apps are left)
 5. Two players, one keyboard
 6. The Orchard, third field, and a boss that is a tree
 7. Relics: one odd rule per run that changes how you play

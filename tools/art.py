@@ -1449,6 +1449,52 @@ def brand(d):
     png(d / "palette.png", pal.w, pal.h, look(pal), 4)
 
 
+# --- Steam store art. Exact sizes from Valve, art and title only. ---
+
+def fit(path, g, w, h, scale):
+    """Writes the grid at `scale`, cropped to exactly w x h, trimming evenly from every side."""
+    ox, oy = (g.w * scale - w) // 2, (g.h * scale - h) // 2
+    assert ox >= 0 and oy >= 0, (path, ox, oy)
+    see = look(g)
+    rows = [b"".join(bytes(see(x, y)) * scale for x in range(g.w))[ox * 4:(ox + w) * 4] for y in range(g.h)]
+    chunk = lambda kind, data: struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+    raw = b"".join(b"\0" + rows[(y + oy) // scale] for y in range(h))
+    Path(path).write_bytes(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 6, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(raw, 9)) + chunk(b"IEND", b""))
+
+
+CROWD = (("bones", 0), ("ghoul", 1), ("brute", 0), ("witch", 1), ("mage", 0), ("knight", 2), ("ranger", 0), ("brute", 1), ("ghoul", 0), ("bones", 1))
+
+
+def grow(src, k):
+    g = Grid(src.w * k, src.h * k)
+    g.px = {(x * k + a, y * k + b): c for (x, y), c in src.px.items() for a in range(k) for b in range(k)}
+    return g
+
+
+def capsule(path, w, h, scale, title, top, cast=(), step=30, feet=8, tall=0, size=1):
+    g = field(-(-w // scale), tall or -(-h // scale), bats=False)  # `tall`: a slice from the middle of a taller scene
+    if title:
+        big = grow(wordmark(), title)
+        put(g, big, g.w // 2, top + big.h)
+    for i, (n, f) in enumerate(cast):
+        put(g, grow(SPRITES[n][f], size), round(g.w / 2 + (i - (len(cast) - 1) / 2) * step), g.h - feet)
+    fit(path, g, w, h, scale)
+
+
+def steam(d):
+    d.mkdir(parents=True, exist_ok=True)
+    capsule(d / "header_920x430.png", 920, 430, 2, 3, 8, CROWD[1:9], 52, 6, size=2)
+    capsule(d / "small_462x174.png", 462, 174, 2, 2, 46, tall=150)
+    capsule(d / "main_1232x706.png", 1232, 706, 3, 3, 12, CROWD[2:8], 60, 8, size=2)
+    capsule(d / "vertical_748x896.png", 748, 896, 2, 3, 40, CROWD[2:8], 58, 34, size=2)
+    capsule(d / "library_600x900.png", 600, 900, 2, 3, 40, CROWD[3:7], 66, 36, size=2)
+    capsule(d / "hero_3840x1240.png", 3840, 1240, 6, 0, 0, CROWD, 40, 14)
+    word = wordmark()
+    clear = Grid(99, 32)
+    put(clear, word, 49, 31)
+    fit(d / "logo_1280x410.png", clear, 1280, 410, 13)
+
+
 def main():
     where, px, h = pack(SPRITES)
     # The bottom half is the same sheet in one flat colour, for the hit flash.
@@ -1490,6 +1536,8 @@ def main():
 
     if "--brand" in sys.argv:
         brand(ROOT / "docs/brand")
+    if "--steam" in sys.argv:
+        steam(ROOT / "docs/steam")
     if "--preview" in sys.argv:
         d = Path(sys.argv[sys.argv.index("--preview") + 1])
         bg = (52, 38, 84, 255)
