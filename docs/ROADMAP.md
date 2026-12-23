@@ -5,25 +5,10 @@ Steps, not dates. Each number is one thing a player would notice, shipped and ch
 
 ## 1: The first night, finished
 Done when a stranger can download it, play a run with a pad or keys, hear it, and want another.
-- [x] Sounds for every hit, gem, level, bite, death and pickup, made by us
-- [x] A splash screen, a main menu and a lesson you play
-- [x] Game pad for everything, menus included
-- [x] Settings: music, sound, shake, full screen
-- [x] The Warden fights: a charge, a ring of sparks and a call for help, each with a clear warning
-- [x] Downloads for Mac, Windows and Linux from one tag
-- [x] The bot wins with every hero
 - [ ] A full crowd holds 60 frames a second
 
 ## 2: The Marsh
 Done when the second field feels like a new place, not a new colour.
-- [x] The Marsh: its own ground, colours, weather and title art. Opens when you beat the Warden
-- [x] Four new enemies and a boss, the Ferryman
-- [x] A fourth hero, the Ranger, and two new weapons that evolve
-- [x] The Almanac: everything you have met and made, with what is still missing
-- [x] After dawn: keep playing past the win for as long as you last
-- [x] Marks: stains and boot prints, so a field remembers the fight
-- [x] Powder kegs: shoot one, or light it and run
-- [x] Keepsakes: eight lost things, one a run, each with a line of story
 
 ## 3 to 10
 3. Play it on a web page
