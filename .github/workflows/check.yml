@@ -1,0 +1,10 @@
+name: check
+on: [push, pull_request]
+permissions: { contents: read }
+jobs:
+  check:
+    runs-on: macos-15
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: swiftc -O *.swift -o dusk-check && ./dusk-check --check
