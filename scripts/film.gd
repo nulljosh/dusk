@@ -99,21 +99,13 @@ func shots(m: Node2D, dir: String) -> void:
 	main.sim = g
 	# The bot is kept alive so every hour of the night gets a picture.
 	for t: float in [20.0, 110.0, 240.0, 420.0, 560.0, 606.0]:
-		while g.t < t:
-			g.hp = g.max_hp
-			g.bot(true)
-			if g.state == Sim.State.PLAYING:
-				g.step(DT)
-			if g.state == Sim.State.WON:
-				break
+		while g.t < t and g.state != Sim.State.WON:
+			_nudge(g)
 		while g.state == Sim.State.LEVEL_UP:
 			g.bot(true)
 		g.quiet = false
 		for i in 12:
-			g.hp = g.max_hp
-			g.bot(true)
-			if g.state == Sim.State.PLAYING:
-				g.step(DT)
+			_nudge(g)
 			main.animate(DT)
 		g.quiet = true
 		await snap("%s/field_%03d.png" % [dir, t])
@@ -125,10 +117,7 @@ func shots(m: Node2D, dir: String) -> void:
 	await snap(dir + "/won.png")
 	g = _start(5, 2)
 	main.sim = g
-	while g.t < 300 and g.offers.size() < 3:
-		g.bot(true)
-		if g.state == Sim.State.PLAYING:
-			g.step(DT)
+	_until(g, 60)
 	g.state = Sim.State.LEVEL_UP
 	g.offers = ["aura", "nova", "boots"]
 	g.levels = {aura = 5, heart = 1, bolt = 2}
@@ -140,8 +129,19 @@ func shots(m: Node2D, dir: String) -> void:
 	main.get_tree().quit()
 
 
+## One step for a bot that cannot die.
+func _nudge(g: Sim) -> void:
+	g.hp = g.max_hp
+	if g.state == Sim.State.DEAD:
+		g.state = Sim.State.PLAYING
+	g.bot(true)
+	if g.state == Sim.State.PLAYING:
+		g.step(DT)
+
+
 func snap(path: String) -> void:
 	main.animate(DT)
 	await RenderingServer.frame_post_draw
 	await RenderingServer.frame_post_draw
 	main.get_viewport().get_texture().get_image().save_png(path)
+	print("shot ", path.get_file(), " at ", Rules.stamp(main.sim.t))

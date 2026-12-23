@@ -4,7 +4,7 @@ permissions: { contents: read }
 jobs:
   check:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
       - run: sh tools/godot_ci.sh 2>&1 | tee import.log; if grep -E "SCRIPT ERROR|Parse Error" import.log; then exit 1; fi
@@ -21,7 +21,7 @@ jobs:
           test "$(grep -h "CHECK DONE 0 failed" check-*.log | wc -l)" -eq 5
   shots:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libgl1-mesa-dri >/dev/null
