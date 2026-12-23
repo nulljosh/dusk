@@ -8,6 +8,7 @@ enum State { TITLE, PLAYING, LEVEL_UP, PAUSED, DEAD, WON }
 const RUN_LENGTH := 600.0
 const ENEMY_CAP := 300
 const CELL := 40.0  # no two small enemies touch from further apart than this
+const FUSE := 0.55  # seconds a flare is in the air
 const CHARGE := 520.0  # the Warden's run, pixels a second
 const WARNING := 0.75  # seconds you get to react
 const BIG := 40.0  # radius from which an enemy skips the grid
@@ -33,6 +34,7 @@ class Shot:
 	var pierce: int
 	var life := 1.6
 	var hit := {}
+	var home := false  # a boomerang on its way back
 
 
 ## Thrown by the Warden. Rose and lilac, never the warm light of your own shots.
@@ -40,6 +42,13 @@ class Ember:
 	var pos: Vector2
 	var vel: Vector2
 	var life := 5.0
+
+
+## A flare in the air, then its burst.
+class Flare:
+	var from: Vector2
+	var pos: Vector2
+	var wait := FUSE
 
 
 class Gem:
@@ -57,6 +66,8 @@ var rng := RandomNumberGenerator.new()
 var size := Vector2(1280, 800)
 var state := State.TITLE
 var hero := 0
+var field := 0
+var dawns := 0  # bosses beaten this run, if you stay past dawn
 var perks := {}
 
 var pos := Vector2.ZERO
@@ -74,15 +85,18 @@ var offers: Array[String] = []
 
 var enemies: Array[Enemy] = []
 var shots: Array[Shot] = []
+var flares: Array[Flare] = []
 var gems: Array[Gem] = []
 var pickups: Array[Pickup] = []
-var warden: Enemy
+var boss: Enemy
 var embers: Array[Ember] = []
 var plan := ""  # what the Warden is about to do: charge, ring or call
 var plan_t := 0.0  # seconds until it does it
 var plan_dir := Vector2.ZERO
 var rush := 0.0  # seconds of charge left
 var rest := 3.0  # seconds until the next plan
+var spiral := 0.0  # seconds of spinning embers left
+var drag := 0.0  # seconds of being pulled in left
 var elites := 0
 var made := 0
 var spin := 0.0
@@ -91,6 +105,8 @@ var spawn_cd := 0.0
 var bolt_cd := 0.0
 var nova_cd := 0.0
 var aura_cd := 0.0
+var boomerang_cd := 0.0
+var flare_cd := 0.0
 var pickup_cd := 12.0
 var swarm_cd := 60.0
 
@@ -114,7 +130,9 @@ var reach: float:
 var xp_needed: int:
 	get: return 5 + (level - 1) * 9
 var aura_radius: float:
-	get: return 180.0 if lv("aura") == 6 else 60.0 + 12 * lv("aura")
+	get: return (180.0 if lv("aura") == 6 else 60.0 + 12 * lv("aura")) * size_up
+var size_up: float:
+	get: return 1 + 0.1 * lv("wick")
 var spawn_radius: float:
 	get: return size.length() / 2 + 60
 var blade_count: int:
@@ -158,10 +176,11 @@ func start(run_seed: int) -> void:
 	offers.clear()
 	enemies.clear()
 	shots.clear()
+	flares.clear()
 	gems.clear()
 	pickups.clear()
 	events.clear()
-	warden = null
+	boss = null
 	embers.clear()
 	plan = ""
 	rush = 0.0
@@ -173,8 +192,13 @@ func start(run_seed: int) -> void:
 	bolt_cd = 0.0
 	nova_cd = 0.0
 	aura_cd = 0.0
+	boomerang_cd = 0.0
+	flare_cd = 0.0
 	pickup_cd = 12.0
 	swarm_cd = 60.0
+	dawns = 0
+	spiral = 0.0
+	drag = 0.0
 	state = State.PLAYING
 
 
@@ -186,7 +210,7 @@ func step(dt: float) -> void:
 	hp = minf(max_hp, hp + 0.35 * lv("heart") * dt)
 	_spawn(dt)
 	_move_enemies(dt)
-	_warden(dt)
+	_boss(dt)
 	_fire(dt)
 	_move_shots(dt)
 	_reap()
@@ -215,12 +239,14 @@ func add(kind: String) -> Enemy:
 
 ## Keeps a minimum crowd on screen that rises with the clock, so a strong build earns more XP, not a quiet field.
 func _spawn(dt: float) -> void:
-	if warden == null and t >= RUN_LENGTH:
-		warden = add("warden")
-		note("warden", warden.pos)
-	if elites < int(t / 120) and t < RUN_LENGTH:
+	var here: Dictionary = Rules.FIELDS[field]
+	# Past dawn the boss comes back every three minutes.
+	if boss == null and t >= RUN_LENGTH + dawns * 180:
+		boss = add(here.boss)
+		note("warden", boss.pos)
+	if elites < int(t / 120) and boss == null:
 		elites += 1
-		note("elite", add("elite").pos)
+		note("elite", add(here.elite).pos)
 	pickup_cd -= dt
 	swarm_cd -= dt
 	if pickup_cd <= 0 and pickups.size() < 6:
@@ -232,7 +258,7 @@ func _spawn(dt: float) -> void:
 		swarm_cd = 35
 		var a := angle()
 		for i in flock:
-			var e := add("bat")
+			var e := add(here.flock)
 			e.pos = pos + Vector2.from_angle(a) * spawn_radius + Vector2.from_angle(angle()) * rng.randf_range(0, 130)
 			e.drift = Vector2.from_angle(a + PI) * 240
 	spawn_cd -= dt
@@ -244,13 +270,13 @@ func _spawn(dt: float) -> void:
 	for i in mini(maxi(0, want - enemies.size()), 2 + int(t / 45)):
 		var r := rng.randf()
 		if m > 4 and r < 0.12:
-			add("brute")
+			add(here.cast[3])
 		elif m > 2.5 and r < 0.45:
-			add("bones")
+			add(here.cast[2])
 		elif m > 0.8 and r < 0.75:
-			add("ghoul")
+			add(here.cast[1])
 		else:
-			add("bat")
+			add(here.cast[0])
 
 
 func _cell(p: Vector2) -> int:
@@ -297,10 +323,14 @@ func _move_enemies(dt: float) -> void:
 			a.drift = Vector2.ZERO
 		else:
 			var go := a.drift
-			if a == warden and (plan != "" or rush > 0):
+			if a == boss and (plan != "" or rush > 0):
 				go = plan_dir * CHARGE if rush > 0 else Vector2.ZERO
 			elif go == Vector2.ZERO and d > 0:
 				go = to * (a.kind.speed * hurry / d)
+				if a.kind.gait == "hop":
+					go *= 2.3 if fposmod(t * 1.25 + a.id * 0.37, 1) < 0.42 else 0.05
+				elif a.kind.gait == "weave":
+					go += go.orthogonal() * sin(t * 3.2 + a.id) * 0.9
 			a.pos += (go + a.push) * dt
 			a.push *= maxf(0, 1 - 9 * dt)
 			a.bite -= dt
@@ -322,8 +352,8 @@ func _move_enemies(dt: float) -> void:
 
 # --- The Warden ---
 
-## Stops, shows what is coming, then does it. Under half health it rests less.
-func _warden(dt: float) -> void:
+## The boss of the field. Stops, shows what is coming, then does it. Under half health it rests less.
+func _boss(dt: float) -> void:
 	for e in embers:
 		e.pos += e.vel * dt
 		e.life -= dt
@@ -332,18 +362,28 @@ func _warden(dt: float) -> void:
 			hp -= 14
 			note("bite", pos)
 	embers = embers.filter(func(e: Ember) -> bool: return e.life > 0)
-	if warden == null:
+	if boss == null:
 		return
+	if drag > 0:
+		drag -= dt
+		pos = pos.move_toward(boss.pos, 125 * dt)
+	if spiral > 0:
+		var was := int(spiral * 14)
+		spiral -= dt
+		if int(spiral * 14) != was:
+			for arm in 3:
+				_ember(spiral * 3.4 + arm / 3.0 * TAU, 170)
 	rush -= dt
 	if rush > 0:
 		return
 	if plan == "":
 		rest -= dt
 		if rest <= 0:
-			plan = ["charge", "ring", "call"][rng.randi_range(0, 2)]
+			var plans: Array = Rules.FIELDS[field].plans
+			plan = plans[rng.randi_range(0, plans.size() - 1)]
 			plan_t = WARNING
-			plan_dir = (pos - warden.pos).normalized()
-			note("warn", warden.pos, plan)
+			plan_dir = (pos - boss.pos).normalized()
+			note("warn", boss.pos, plan)
 		return
 	plan_t -= dt
 	if plan_t > 0:
@@ -354,21 +394,32 @@ func _warden(dt: float) -> void:
 		"ring":
 			var off := rng.randf()
 			for i in 16:
-				var e := Ember.new()
-				e.pos = warden.pos
-				e.vel = Vector2.from_angle((i + off) / 16 * TAU) * 190
-				embers.append(e)
-			note("nova", warden.pos)
+				_ember((i + off) / 16 * TAU, 190)
+			note("nova", boss.pos)
+		"spiral":
+			spiral = 1.8
+			note("nova", boss.pos)
+		"drag":
+			drag = 1.7
+			note("magnet", boss.pos)
 		"call":
 			for i in mini(10, ENEMY_CAP - enemies.size()):
-				add("bones").pos = warden.pos + Vector2.from_angle(i / 10.0 * TAU) * 95
-			note("elite", warden.pos)
+				add(Rules.FIELDS[field].help).pos = boss.pos + Vector2.from_angle(i / 10.0 * TAU) * 95
+			note("elite", boss.pos)
 	plan = ""
-	rest = 2.6 if warden.hp < warden_full() / 2 else 4.2
+	rest = 2.6 if boss.hp < boss_full() / 2 else 4.2
 
 
-func warden_full() -> float:
-	return Rules.KINDS["warden"].hp * (1 + RUN_LENGTH / 150 + RUN_LENGTH * RUN_LENGTH / 90000)
+func _ember(a: float, speed: float) -> void:
+	var e := Ember.new()
+	e.pos = boss.pos
+	e.vel = Vector2.from_angle(a) * speed
+	embers.append(e)
+
+
+func boss_full() -> float:
+	var born := RUN_LENGTH + dawns * 180
+	return Rules.KINDS[Rules.FIELDS[field].boss].hp * (1 + born / 150 + born * born / 90000)
 
 
 # --- Weapons ---
@@ -439,6 +490,8 @@ func _fire(dt: float) -> void:
 				hurt(e, 2 + 2 * a, pos, 25)
 				if a == 6 and e.hp <= 0:
 					hp = minf(max_hp, hp + 0.4)
+	_boomerangs(dt)
+	_flares(dt)
 	if o > 0:
 		spin += 3.2 / haste * dt
 		var ring := blade_ring
@@ -456,6 +509,46 @@ func _fire(dt: float) -> void:
 					break
 
 
+func _boomerangs(dt: float) -> void:
+	var l := lv("boomerang")
+	boomerang_cd -= dt
+	if l == 0 or boomerang_cd > 0 or enemies.is_empty():
+		return
+	boomerang_cd = (1.0 if l == 6 else 1.35) * haste
+	var count := 6 if l == 6 else (l + 1) / 2
+	var near := _nearest(1)
+	if near.is_empty():
+		return
+	var aim := (near[0].pos - pos).angle()
+	for i in count:
+		var a := aim + (i / 6.0 * TAU if l == 6 else (i - (count - 1) / 2.0) * 0.5)
+		_shoot("boomerang", Vector2.from_angle(a) * 430, 11 + 5 * l, 9999)
+		shots[-1].life = 6.0
+	note("bolt", pos)
+
+
+func _flares(dt: float) -> void:
+	var l := lv("flare")
+	flare_cd -= dt
+	if l > 0 and flare_cd <= 0 and not enemies.is_empty():
+		flare_cd = 2.3 * haste
+		var close := _nearest(24)
+		for i in mini(close.size(), 5 if l == 6 else 1 + l / 2):
+			var f := Flare.new()
+			f.from = pos
+			f.pos = close[rng.randi_range(0, close.size() - 1)].pos
+			flares.append(f)
+	for f in flares:
+		f.wait -= dt
+		if f.wait <= 0:
+			var r := (105.0 if l == 6 else 58.0 + 5 * l) * size_up
+			for e in enemies:
+				if e.pos.distance_to(f.pos) < r + e.kind.radius:
+					hurt(e, 14 + 7 * l, f.pos, 90)
+			note("burst", f.pos, r)
+	flares = flares.filter(func(f: Flare) -> bool: return f.wait > 0)
+
+
 func _strike(s: Shot, e: Enemy) -> void:
 	if e.hp <= 0 or s.pierce < 0 or e.pos.distance_to(s.pos) >= e.kind.radius + 7 or s.hit.has(e.id):
 		return
@@ -469,6 +562,17 @@ func _strike(s: Shot, e: Enemy) -> void:
 func _move_shots(dt: float) -> void:
 	var keep: Array[Shot] = []
 	for s in shots:
+		if s.art == "boomerang":
+			# Slows, turns, then heads for wherever you are now. A second pass can hit the same enemy.
+			if not s.home:
+				s.vel = s.vel.move_toward(Vector2.ZERO, 760 * dt)
+				if s.vel == Vector2.ZERO:
+					s.home = true
+					s.hit.clear()
+			else:
+				s.vel = (pos - s.pos).normalized() * minf(560, s.vel.length() + 1100 * dt)
+				if s.pos.distance_to(pos) < 20:
+					s.life = 0
 		s.pos += s.vel * dt
 		s.life -= dt
 		for e in bigs:
@@ -500,12 +604,22 @@ func _reap() -> void:
 	for e in dead:
 		kills += 1
 		note("die", e.pos, e.kind.id)
-		if e == warden:
+		if e == boss:
 			state = State.WON
+			dawns += 1
+			boss = null
+			embers.clear()
+			plan = ""
+			rush = 0.0
+			spiral = 0.0
+			drag = 0.0
 			note("won", pos)
 			return
-		if e.kind.id == "elite":
+		if e.kind.tier == 1:
 			drop("chest", e.pos)
+		if e.kind.id == "mudling" and enemies.size() < ENEMY_CAP - 1:
+			for side in [-1, 1]:
+				add("mudlet").pos = e.pos + Vector2(side * 12, 0)
 		# ponytail: past 400 gems on the ground, new XP folds into the last one
 		if gems.size() > 400:
 			gems[-1].xp += e.kind.xp
@@ -614,8 +728,15 @@ func pick(n: int) -> void:
 		_offer()
 
 
+## After a win: the sun is up, and you stay out anyway.
+func stay() -> void:
+	if state == State.WON:
+		hp = max_hp
+		state = State.PLAYING
+
+
 func reward() -> int:
-	return int((coins + kills / 10 + (100 if state == State.WON else 0)) * (1 + 0.2 * perk("greed")))
+	return int((coins + kills / 10 + 100 * dawns) * (1 + 0.2 * perk("greed")))
 
 
 # --- Bot, for the self-check and the films ---
@@ -643,7 +764,7 @@ func bot(steady := false) -> void:
 			v += away.normalized() * (900 / maxf(away.length(), 8))
 	if plan == "charge" or rush > 0:
 		var side := plan_dir.orthogonal()
-		v += side * (30 if side.dot(pos - warden.pos) >= 0 else -30)
+		v += side * (30 if side.dot(pos - boss.pos) >= 0 else -30)
 	var gem := Vector2.INF
 	for g in gems:
 		if g.pos.distance_squared_to(pos) < gem.distance_squared_to(pos):

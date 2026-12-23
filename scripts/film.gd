@@ -123,11 +123,11 @@ func shots(m: Node2D, dir: String) -> void:
 		while g.t < t:
 			_nudge(g)
 		if t > Sim.RUN_LENGTH:
-			g.warden.pos = g.pos + Vector2(250, -60)
-			g.warden.hp = g.warden_full() * 0.7
+			g.boss.pos = g.pos + Vector2(250, -60)
+			g.boss.hp = g.boss_full() * 0.7
 			g.plan = scene[4]
 			g.plan_t = 0.4
-			g.plan_dir = (g.pos - g.warden.pos).normalized()
+			g.plan_dir = (g.pos - g.boss.pos).normalized()
 			if scene[4] == "ring":
 				g.plan_t = 0.05
 		while g.state == Sim.State.LEVEL_UP:
@@ -161,8 +161,8 @@ func shots(m: Node2D, dir: String) -> void:
 ## One step for a bot that cannot die, against a Warden that cannot either.
 func _nudge(g: Sim) -> void:
 	g.hp = g.max_hp
-	if g.warden != null:
-		g.warden.hp = maxf(g.warden.hp, g.warden_full() * 0.6)
+	if g.boss != null:
+		g.boss.hp = maxf(g.boss.hp, g.boss_full() * 0.6)
 	if g.state == Sim.State.DEAD:
 		g.state = Sim.State.PLAYING
 	g.bot(true)

@@ -414,10 +414,10 @@ func _draw_stage() -> void:
 
 ## What the Warden is about to do, in dots on the grid: a lane, a ring, or a circle of graves opening.
 func _draw_warning(cam: Vector2) -> void:
-	if sim.warden == null or sim.plan == "":
+	if sim.boss == null or sim.plan == "":
 		return
 	stage.draw_set_transform(Vector2.ZERO)
-	var from := sim.warden.pos - cam
+	var from := sim.boss.pos - cam
 	var k := 1 - sim.plan_t / Sim.WARNING
 	var colour: Color = Atlas.PAL.r if int(clock * 14) % 2 else Atlas.PAL.c
 	var dots: Array[Vector2] = []
@@ -515,12 +515,12 @@ func _draw_hud() -> void:
 	hud.draw_rect(Rect2(0, 0, view.x, 12), Atlas.PAL.n)
 	hud.draw_rect(Rect2(0, 0, floorf(view.x * sim.xp / sim.xp_needed / S) * S, 12), Atlas.PAL.B)
 	hud.draw_rect(Rect2(0, 0, floorf(view.x * sim.xp / sim.xp_needed / S) * S, 3), Atlas.PAL.q)
-	if sim.warden == null:
+	if sim.boss == null:
 		words(Rules.stamp(sim.t), Vector2(mid.x, 30), 5)
 	else:
 		words("The Warden", Vector2(mid.x, 30), 3, Atlas.PAL.r)
 		panel(Rect2(mid.x - 210, 57, 420, 18), Atlas.PAL.l, Atlas.PAL.k)
-		hud.draw_rect(Rect2(mid.x - 207, 60, floorf(138 * clampf(sim.warden.hp / sim.warden_full(), 0, 1)) * S, 12), Atlas.PAL.r)
+		hud.draw_rect(Rect2(mid.x - 207, 60, floorf(138 * clampf(sim.boss.hp / sim.boss_full(), 0, 1)) * S, 12), Atlas.PAL.r)
 	words("Level %d" % sim.level, Vector2(view.x - 21, 30), 3, Atlas.PAL.q, 1)
 	words("%d kills" % sim.kills, Vector2(view.x - 21, 57), 2, Atlas.PAL.T, 1)
 	var row := 0
