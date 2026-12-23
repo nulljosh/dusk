@@ -1,6 +1,6 @@
 <img src="icon.svg" width="96" height="96" alt="Dusk icon: a mage in front of the setting sun">
 
-![version](https://img.shields.io/badge/version-v0.2.0-blue) [![check](https://github.com/nulljosh/dusk/actions/workflows/check.yml/badge.svg)](https://github.com/nulljosh/dusk/actions/workflows/check.yml) ![license](https://img.shields.io/badge/license-MIT-green)
+![version](https://img.shields.io/badge/version-v0.2.0-blue) [![check](https://github.com/nulljosh/dusk/actions/workflows/check.yml/badge.svg)](https://github.com/nulljosh/dusk/actions/workflows/check.yml) ![license](https://img.shields.io/badge/license-Apache%202.0-green)
 
 Dusk is a small survivors game. You move, your weapons fire on their own, and the crowd keeps growing. Last ten minutes, from sundown to the red moon, then kill the Warden and let the sun out.
 
@@ -24,3 +24,7 @@ Made with Godot 4.7, no plugins. Open the folder in Godot and press play, or:
 Self-check, no window: `godot --headless --path . -- --check`
 
 Every picture is drawn by `python3 tools/art.py`. How it should look is in [docs/design.md](docs/design.md), the logo and colours are in [docs/brand.md](docs/brand.md), and what comes next is in the [roadmap](docs/ROADMAP.md).
+
+## Privacy and license
+
+Dusk never goes online and collects nothing: [privacy policy](docs/PRIVACY.md). It is under the [Apache License 2.0](LICENSE).
