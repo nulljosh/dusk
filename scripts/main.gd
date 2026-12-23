@@ -1137,7 +1137,7 @@ func _menu() -> void:
 			lines = [lines[0], "Beat the", String(Rules.FIELDS[f - 1].boss_name).trim_prefix("The ")]
 		for i in lines.size():
 			var shade: Color = Atlas.PAL.S if not free else Atlas.PAL.T if i else Atlas.PAL.y if on else Atlas.PAL.c
-			words(lines[i], r.position + Vector2(84, 57 - 12 * lines.size() + i * 24 - (6 if lines.size() == 3 else 0)), 2, shade, 0)
+			words(lines[i], r.position + Vector2(84, 51 - 12 * lines.size() + i * 24), 2, shade, 0)
 	var go := Rect2(mid.x - 306, top + 420, 612, 54)
 	panel(go, Atlas.PAL.c if button(go, KEY_SPACE) else Atlas.PAL.y, Atlas.PAL.w)
 	words(ask("Space to start", "Start"), go.get_center() - Vector2(0, 9), 3)
