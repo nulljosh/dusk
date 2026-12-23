@@ -1,4 +1,6 @@
+.godot/
+export/
 build/
-Dusk.xcodeproj/
-promo/
 .DS_Store
+__pycache__/
+*.avi

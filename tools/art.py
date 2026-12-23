@@ -1,0 +1,975 @@
+#!/usr/bin/env python3
+"""Draws every sprite in Dusk. No dependencies: python3 tools/art.py
+
+Writes art/sprites.png, art/ground.png and scripts/atlas.gd. With --preview FILE it also writes a contact sheet.
+Every sprite is original, drawn here as text or shapes with the 26 colours in PAL. One sprite pixel is always 3 screen pixels.
+"""
+import math, struct, sys, zlib
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+PAL = {
+    "k": "1a1030", "n": "2e1f52", "v": "4f3a86", "V": "7d5cc0", "l": "b598ee",
+    "w": "8e2f5c", "r": "d9476a", "o": "f4805c", "a": "ffb056", "y": "ffdc7c", "c": "fff4d6",
+    "m": "1f4a50", "g": "2f8062", "G": "7cc86c", "M": "cdf28e",
+    "b": "255a94", "B": "45a0d8", "q": "74e4e0", "i": "dcfcf4",
+    "h": "5f3340", "H": "9c5a48", "t": "d3936a", "p": "f6c79a",
+    "s": "4b4a74", "S": "8689b4", "T": "c6cde4",
+}
+RGB = {k: tuple(bytes.fromhex(v)) for k, v in PAL.items()}
+
+
+# --- Grids ---
+
+class Grid:
+    def __init__(self, w, h):
+        self.w, self.h, self.px = w, h, {}
+
+    def set(self, x, y, c):
+        if 0 <= x < self.w and 0 <= y < self.h:
+            if c == ".":
+                self.px.pop((x, y), None)
+            else:
+                self.px[x, y] = c
+
+    def stamp(self, rows, ox, oy):
+        for y, row in enumerate(rows):
+            for x, c in enumerate(row):
+                if c != ".":
+                    self.set(ox + x, oy + y, c)
+
+    def blob(self, cx, cy, rx, ry, ramp, test=None):
+        """An ellipse lit from the top left. ramp runs dark to light."""
+        for y in range(self.h):
+            for x in range(self.w):
+                dx, dy = (x + .5 - cx) / rx, (y + .5 - cy) / ry
+                if dx * dx + dy * dy <= 1 and (test is None or test(x, y)):
+                    lit = (-dx * .5 - dy * .85 + 1) / 2
+                    self.set(x, y, ramp[min(len(ramp) - 1, max(0, int(lit * len(ramp))))])
+
+    def poly(self, pts, c):
+        for y in range(self.h):
+            for x in range(self.w):
+                px, py, inside = x + .5, y + .5, False
+                for (x1, y1), (x2, y2) in zip(pts, pts[1:] + pts[:1]):
+                    if (y1 > py) != (y2 > py) and px < (x2 - x1) * (py - y1) / (y2 - y1) + x1:
+                        inside = not inside
+                if inside:
+                    self.set(x, y, c(x, y) if callable(c) else c)
+
+    def mirror(self):
+        for (x, y), c in list(self.px.items()):
+            if x < self.w / 2:
+                self.px[self.w - 1 - x, y] = c
+
+    def outline(self, c="k"):
+        edge = {(x + a, y + b) for x, y in self.px for a, b in ((1, 0), (-1, 0), (0, 1), (0, -1))} - set(self.px)
+        for x, y in edge:
+            self.set(x, y, c)
+
+    def shift(self, dx, dy, rows=None):
+        """Moves everything, or only the rows given."""
+        old, self.px = self.px, {}
+        for (x, y), c in old.items():
+            if rows is None or y in rows:
+                self.set(x + dx, y + dy, c)
+        for (x, y), c in old.items():
+            if rows is not None and y not in rows and (x, y) not in self.px:
+                self.px[x, y] = c
+        return self
+
+
+def text(rows, half=False):
+    rows = [r for r in rows.split("\n") if r.strip()]
+    rows = [r.strip() for r in rows]
+    if half:
+        rows = [r + r[::-1] for r in rows]
+    w = max(map(len, rows))
+    assert all(len(r) == w for r in rows), [(i, len(r)) for i, r in enumerate(rows) if len(r) != w]
+    g = Grid(w, len(rows))
+    g.stamp(rows, 0, 0)
+    return g
+
+
+def framed(g):
+    """Room for the outline on every side."""
+    out = Grid(g.w + 2, g.h + 2)
+    out.px = {(x + 1, y + 1): c for (x, y), c in g.px.items()}
+    out.outline()
+    return out
+
+
+SPRITES = {}  # name: [Grid, ...]
+
+
+# --- Heroes: big heads, big hats, a warm face. 16 wide. ---
+
+LEGS = {
+    "stand": ["..khhkkhhk......", "..kkkkkkkk......"],
+    "left": ["..khhkkkk.......", "..kkkk.........."],
+    "right": [".....kkkkhhk....", "........kkkk...."],
+}
+
+
+def hero(rows):
+    """Three frames: stand, left foot, right foot. The body drops a pixel on the stand. A cream rim keeps the hero findable."""
+    body = text(rows)
+    assert body.w == 16
+    out = []
+    for foot in ("stand", "left", "right"):
+        g, up = Grid(18, body.h + 5), 1 if foot == "stand" else 0
+        g.stamp(LEGS[foot], 2, body.h + 1 + up)
+        g.px.update({(x + 1, y + 1 + up): c for (x, y), c in body.px.items()})
+        g.outline("c")
+        out.append(g)
+    return out
+
+
+SPRITES["mage"] = hero("""
+    ........kkkk....
+    ......kkBBBBk...
+    .....kBBBkkBk...
+    ....kBBBBk.k....
+    ....kBBBBBk.....
+    ...kbBBBBBk.....
+    ...kbaayaaak....
+    .kkbBBBBBBBBkk..
+    kbbBBBBBBBBBBBk.
+    .kkhpppppppkkk..
+    ..kpppkppkppk...
+    ..kpppkppkppk...
+    ..ktppppppppk...
+    ...kTcccccck....
+    ..kbBTcccBBbk...
+    .kpbBBTcBBBbpk..
+    ..kbbBBBBBbbk...
+""")
+SPRITES["knight"] = hero("""
+    .........kkk....
+    ......kkkrrrk...
+    .....kroorrwk...
+    ....kkkkrwwk....
+    ...kSTTTTkkk....
+    ..kSTTccTTSk....
+    .ksSTTTTTTTSk...
+    .ksSTTTTTTTSk...
+    .ksSkkkkkkkkk...
+    .ksSkpkppkpk....
+    .ksSkpkppkpk....
+    .ksSSkkkkkkk....
+    ..ksSSTTTTSk....
+    ..krrrrrrrrk....
+    .kSwrSTTSrwSk...
+    .kpkwSTTSwkpk...
+    ..kssSSSSssk....
+""")
+SPRITES["witch"] = hero("""
+    ...kkkk.........
+    ..kVVVVkk.......
+    ..kvkkVVVk......
+    ...k.kVVVVk.....
+    .....kVVVVk.....
+    ....kvVVVVVk....
+    ....kGGMGGGk....
+    .kkkvVVVVVVVkkk.
+    kvvVVVVVVVVVVVlk
+    .kkkoppppppokkk.
+    ..kooppkppkok...
+    ..kooppkppkok...
+    ..koopppppook...
+    ..kwoopppprok...
+    ..kowvVVVVvok...
+    ..kpkvVGGVvkpk..
+    ...kvvVVVVvvk...
+""")
+
+# --- Enemies: dark outline, one loud colour each, glowing eyes. ---
+
+SPRITES["bat"] = [text(r, True) for r in ("""
+    kk......
+    kVk...k.
+    kVVk.kVk
+    kvVVkkVV
+    .kvVVVVV
+    .kvvVaVV
+    ..kkVVVV
+    ....kvVc
+    .....kkk
+    ........
+""", """
+    ........
+    ......k.
+    .....kVk
+    ..kkkkVV
+    kkVVVVVV
+    kVVVVaVV
+    kvvVVVVV
+    kvkkkvVc
+    kk...kkk
+    ........
+""", """
+    ........
+    ......k.
+    .....kVk
+    .....kVV
+    ..kkkVVV
+    .kVVVaVV
+    kVVvVVVV
+    kVvkkvVc
+    kvk..kkk
+    kk......
+""")]
+
+
+def walker(top, feet, half=True):
+    """Two steps: each lifts one foot, and the body leans up a pixel on the second."""
+    out = []
+    for i, f in enumerate(feet):
+        g = text(top, half)
+        full = Grid(g.w, g.h + 3)
+        full.stamp(f, 0, g.h)
+        full.px.update({(x, y + (i % 2)): c for (x, y), c in g.px.items()})
+        out.append(full)
+    return out
+
+
+SPRITES["ghoul"] = walker("""
+    ...kkkk
+    .kkGGGG
+    kgGMGGG
+    kgGGGGG
+    kgyyGGG
+    kgyrGGG
+    kggGGGG
+    .kgGkkk
+    .kkGkck
+    kGgkkkk
+    kGkwrrr
+    kgkwwrr
+    .kkwkww
+""", [["..kggkkggk....", "..kkkkkggk....", "......kkkk...."], ["..............", "....kggkkggk..", "....kggkkkkk.."]])
+SPRITES["bones"] = walker("""
+    ..kkkkk
+    .kccccc
+    kTccccc
+    kTccccc
+    kckkkcc
+    kckrkcc
+    kTkkkck
+    .kTcccc
+    ..kckck
+    ..kkkkk
+    .kTkTTc
+    kck.kkk
+    kTkkTTc
+    .k..kkk
+""", [["...kckkckk....", "...kTkkck.....", "...kkk.kk....."], ["..............", "....kkckkck...", ".....kckkTk..."]])
+SPRITES["bones"] = [g for g in SPRITES["bones"]]
+for g in SPRITES["bones"]:  # bone sits below the hero in brightness
+    g.px = {(x, y): {"T": "S", "c": "c" if y < 3 and 3 < x < 8 else "T"}.get(c, c) for (x, y), c in g.px.items()}
+SPRITES["brute"] = walker("""
+    .kk.......
+    kck.......
+    kTck.kkkkk
+    kTTckrrooo
+    .kkkrroooo
+    ..kwrrrrrr
+    ..kwrkkrrr
+    ..kwryykrr
+    ..kwwrrrrr
+    .kkkwkkkkk
+    krrkwkckck
+    krrrkwkkkk
+    kwrrrkwwrr
+    kwwrrkwrrr
+    .kkkrkwrrr
+    ..krrkwwrr
+    ..kkkkwwww
+""", [["....khhhkk..khhk....", "....kkkkk...khhk....", "............kkkk...."], ["....................", "....khhkk..khhhk....", "....khhk...kkkkk...."]])
+
+
+def jack(step):
+    """The Lantern Jack: a scarecrow with a carved, lit head. Drops a chest."""
+    g = Grid(36, 36)
+    for x in range(8, 28):  # ragged cloak
+        hem = 32 + (x * 7 + step * 3) % 4 - abs(x - 18) // 5
+        for y in range(18, hem):
+            half = 5 + (y - 18) * .5
+            if abs(x + .5 - 18) < half:
+                g.set(x, y, "w" if x > 20 or (x + y // 6) % 5 == 0 else "r" if x < 17 and (x * 3) % 7 < 3 else "w")
+    for side in (0, 1):  # straw arms
+        lift = 1 if side == step else -1
+        pts = [(12, 20), (3, 23 + lift), (3, 26 + lift), (12, 24)]
+        if side:
+            pts = [(36 - x, y) for x, y in pts]
+        g.poly(pts, "w")
+        for n in range(3):
+            x = 1 if n != 1 else 0
+            g.set(35 - x if side else x, 22 + lift + n * 2, "y")
+            g.set(34 - x if side else x + 1, 22 + lift + n * 2, "a")
+            g.set(33 - x if side else x + 2, 23 + lift + n, "a")
+    g.blob(18, 12 + step, 13.2, 9.6, "Hooaa")
+    for dx in (-8, -3, 3, 8):  # ribs
+        for y in range(4, 21):
+            x = int(18 + dx * math.sqrt(max(0, 1 - ((y - 12) / 9.6) ** 2)) + (.5 if dx > 0 else -.5))
+            if g.px.get((x, y + step)) in ("o", "a"):
+                g.set(x, y + step, "o" if g.px[x, y + step] == "a" else "H")
+    g.stamp([".gg.", "gGg.", ".gGg"], 16, 1 + step)
+    eye = ["k....", "kkk..", "kyykk", "kcyyk", ".kkkk"]
+    g.stamp(eye, 9, 8 + step)
+    g.stamp([r[::-1] for r in eye], 22, 8 + step)
+    g.stamp(["k..............k", "kkk..kkkk..kkkk.", "kyykkyyyykkyyyk.", ".kkyyykkyyyykk..", "...kkkkkkkkk...."], 10, 14 + step)
+    return framed(g)
+
+
+SPRITES["elite"] = [jack(0), jack(1)]
+
+
+def warden(step):
+    """The Warden: a horned jailer with the sun locked in its chest."""
+    W, H = 54, 50
+    g = Grid(W, H)
+    cx = W // 2
+    g.poly([(11, 16), (cx, 12), (cx, 47), (5 - step, 46), (8, 40), (4, 34)], lambda x, y: "n" if (x + y // 9) % 6 else "v")  # cape
+    g.poly([(17, 38), (24, 38), (24, 48 - step), (15, 48 - step)], lambda x, y: "v" if x < 20 else "n")  # leg
+    g.blob(cx, 29, 14, 12, "nvvVV")  # body
+    g.blob(9.5, 21 + step, 8, 6.5, "nvVVl")  # shoulder
+    g.poly([(4, 18 + step), (1, 10 + step), (9, 15 + step)], "T")  # spike
+    g.poly([(4, 26), (11, 26), (10, 37), (5, 37)], lambda x, y: "V" if x < 7 else "v")  # arm
+    g.blob(7, 39, 4.5, 4, "sSST")  # fist
+    # helm
+    g.poly([(17, 6), (cx, 3), (cx, 20), (20, 19), (16, 13)], lambda x, y: "l" if x + y < 25 else "V" if x + y < 33 else "v")
+    g.poly([(18, 9), (11, 9), (7, 0), (9, 0), (14, 5), (19, 5)], lambda x, y: "c" if y < 4 else "T" if y < 7 else "S")  # horn
+    g.stamp(["kkkkkkkkk", ".kkrrokkk", "..kkkkkkk"], 17, 10)
+    g.stamp(["k", "k", "k", "k"], cx - 1, 14)
+    g.mirror()
+    # the caged sun
+    g.blob(cx, 30, 8.2, 8.2, "kk")
+    g.blob(cx, 30, 6.8, 6.8, "aayyc" if step else "oaayy")
+    for x in (cx - 5, cx - 2, cx + 1, cx + 4):
+        for y in range(22, 38):
+            if (x + .5 - cx) ** 2 + (y + .5 - 30) ** 2 < 60:
+                g.set(x, y, "k")
+    for x in range(cx - 8, cx + 8):
+        if (x + .5 - cx) ** 2 < 62:
+            g.set(x, 30, "k")
+    return framed(g)
+
+
+SPRITES["warden"] = [warden(0), warden(1)]
+
+# --- Pickups ---
+
+SPRITES["gem"] = [text(r) for r in ("""
+    ...k...
+    ..kik..
+    .kiqqk.
+    kiqqqBk
+    kqqqBBk
+    .kqBBk.
+    ..kBk..
+    ...k...
+""", """
+    ...k...
+    ..kik..
+    .kiiqk.
+    kiiqqqk
+    kqqqqBk
+    .kqqBk.
+    ..kqk..
+    ...k...
+""")]
+
+
+def recolour(name, swap):
+    out = []
+    for g in SPRITES[name]:
+        n = Grid(g.w, g.h)
+        n.px = {p: swap.get(c, c) for p, c in g.px.items()}
+        out.append(n)
+    return out
+
+
+BIG = """
+    ...kkkkk...
+    ..kiiqqBk..
+    .kiiqqqqBk.
+    kiiqqqqqBBk
+    kkkkkkkkkkk
+    kqiqqqqBBbk
+    .kqiqqBBbk.
+    ..kqiqBbk..
+    ...kqBbk...
+    ....kbk....
+    .....k.....
+"""
+SPRITES["gem_big"] = [text(BIG), text(BIG.replace("kiiqqBk", "kiiiqqk"))]
+SPRITES["gem_big"] = recolour("gem_big", {"i": "c", "q": "M", "B": "G", "b": "g"})
+SPRITES["gem_huge"] = [text(BIG)]
+SPRITES["gem_huge"] = recolour("gem_huge", {"i": "c", "q": "l", "B": "V", "b": "v"})
+SPRITES["heart"] = [text("""
+    ..kkk.kkk..
+    .krrokrrrk.
+    krocorrrrrk
+    krocrrrrrwk
+    krorrrrrrwk
+    .krrrrrrwk.
+    ..krrrrwk..
+    ...krrwk...
+    ....kwk....
+    .....k.....
+""")]
+SPRITES["magnet"] = [text("""
+    .kkkk.kkkk.
+    kTcTk.kTcTk
+    kSTTk.kSTTk
+    kkkkk.kkkkk
+    kBBbk.kBBbk
+    kBBbk.kBBbk
+    kBBBkkkBBbk
+    kbBBBBBBBbk
+    .kbBBBBBbk.
+    ..kbbbbbk..
+    ...kkkkk...
+""")]
+SPRITES["bomb"] = [text(r) for r in ("""
+    ........ky.
+    .......kaok
+    ....kkkHk..
+    ...ksssk...
+    ..kssssskk.
+    .ksSSssssk.
+    .kSTSssssk.
+    .kSSssssnk.
+    .ksssssnnk.
+    ..kssnnnk..
+    ...kkkkk...
+""", """
+    .......y.y.
+    ........cay
+    ....kkkHky.
+    ...ksssk...
+    ..kssssskk.
+    .ksSSssssk.
+    .kSTSssssk.
+    .kSSssssnk.
+    .ksssssnnk.
+    ..kssnnnk..
+    ...kkkkk...
+""")]
+SPRITES["chest"] = [text("""
+    ..kkkkkkkkkk..
+    .kttHHHHHHHHk.
+    ktHHHHHHHHHHhk
+    ktHHHHHHHHHHhk
+    kaaaaayyaaaaok
+    kkkkkkyckkkkkk
+    ktHHHkyakHHHhk
+    kHHHHHkkHHHHhk
+    kHHHHHHHHHHHhk
+    kaaaaaaaaaaaok
+    khhhhhhhhhhhhk
+    .kkkkkkkkkkkk.
+""")]
+
+# --- Weapons: all warm light, so nothing of yours is ever mistaken for a threat. ---
+
+def turns(*grids):
+    """Quarter turns only. Rotating a sprite by any other angle breaks the pixel grid."""
+    out = []
+    for q in range(4):
+        for g in grids:
+            for _ in range(q):
+                n = Grid(g.h, g.w)
+                n.px = {(g.h - 1 - y, x): c for (x, y), c in g.px.items()}
+                g = n
+            out.append(g)
+    return out
+
+
+SPRITES["bolt"] = turns(text("""
+    .....aaa..
+    ..aaayyyy.
+    oaayyyccca
+    aayyyccccy
+    oaayyyccca
+    ..aaayyyy.
+    .....aaa..
+"""), text("""
+    oa.......
+    aaaa.....
+    .aayya...
+    .ayyyyya.
+    ..yyyccya
+    ..ayccccy
+    ...yccccy
+    ...aycccy
+    .....yyya
+"""))
+SPRITES["spark"] = [text("""
+    ..oo...
+    .oaao..
+    oaycao.
+    oaccyao
+    .oayao.
+    ..oao..
+    ...o...
+""")]
+SPRITES["blade"] = turns(text("""
+    ....kkkk....
+    ..kkccTTkk..
+    .kcccTTSSSk.
+    .kccTkkkkSSk
+    kccTk....kSk
+    kcTk......kk
+    kcTk........
+    kcTSk.......
+    .kTSSk......
+    .kTSSk......
+    ..kkSk......
+    ....kk......
+"""))
+
+# --- Effects ---
+
+def ring(size, r, thick, c):
+    g = Grid(size, size)
+    for y in range(size):
+        for x in range(size):
+            d = math.hypot(x + .5 - size / 2, y + .5 - size / 2)
+            if r - thick < d <= r:
+                g.set(x, y, c(x, y) if callable(c) else c)
+    return g
+
+
+SPRITES["puff"] = [ring(14, 4.5, 9, "c"), ring(14, 6, 3.4, lambda x, y: "c" if y < 7 else "l"), ring(14, 6.8, 1.6, lambda x, y: "l" if (x + y) % 5 else "."), ring(14, 7, 1.2, lambda x, y: "V" if (x * 3 + y) % 7 < 2 else ".")]
+for n, w, h in (("shadow_s", 12, 4), ("shadow_m", 18, 6), ("shadow_l", 32, 9), ("shadow_xl", 48, 12)):
+    g = Grid(w, h)
+    g.blob(w / 2, h / 2, w / 2, h / 2, "k")
+    SPRITES[n] = [g]
+
+# --- Upgrade icons. Bolt, blades and heart reuse the shape you see in play. ---
+
+SPRITES["icon_bolt"] = [text("""
+    ......kkkk..
+    .....kyyak..
+    ....kyyak...
+    ...kyyak....
+    ..kccyykkk..
+    ..kkkcyyak..
+    ....kyyak...
+    ...kyyak....
+    ...kyak.....
+    ..kyak......
+    ..kak.......
+    ..kk........
+""")]
+SPRITES["icon_blades"] = [SPRITES["blade"][0]]
+SPRITES["icon_aura"] = [text("""
+    ....kkkk....
+    ...kSkkSk...
+    ..kkkkkkkk..
+    ..kSTTTTSk..
+    ..kGGMGGgk..
+    ..kGMcMGgk..
+    ..kGMccMgk..
+    ..kGMcMGgk..
+    ..kgGMGggk..
+    ..kSSTTSsk..
+    ..kkkkkkkk..
+    ............
+""")]
+SPRITES["icon_nova"] = [text("""
+    .....kk.....
+    .kk.kook.kk.
+    .kakkookkak.
+    ..kaayyaak..
+    .kkayccyakk.
+    kooycccyyook
+    kooyccccyook
+    .kkayccyakk.
+    ..kaayyaak..
+    .kakkookkak.
+    .kk.kook.kk.
+    .....kk.....
+""")]
+SPRITES["icon_might"] = [text("""
+    .........kkk
+    ........kcTk
+    .......kcTSk
+    ......kcTSk.
+    .....kcTSk..
+    .kk.kcTSk...
+    .kakcTSk....
+    ..kaaSk.....
+    ..kHaak.....
+    .kHkkaak....
+    kHk..kkk....
+    kk..........
+""")]
+SPRITES["icon_haste"] = [text("""
+    .kkkkkkkkkk.
+    .kaayyyyaak.
+    ..kkkkkkkk..
+    ..kiqqqqBk..
+    ..kiyyyyBk..
+    ...kiyyBk...
+    ....kyBk....
+    ...kiyqBk...
+    ..kiqyqqBk..
+    ..kiyyyyBk..
+    .kaayyyyaak.
+    .kkkkkkkkkk.
+""")]
+SPRITES["icon_boots"] = [text("""
+    ...kkkkkk...
+    ...kttHHk...
+    ...ktHHhk...
+    ...ktHHhk...
+    .kkktHHhk...
+    kccktHHhkk..
+    kTcckHHHHHk.
+    .kTTktHHHHHk
+    ..kkktHHHHhk
+    ...khhhhhhhk
+    ...kkkkkkkkk
+    ............
+""")]
+SPRITES["icon_heart"] = SPRITES["heart"]
+SPRITES["icon_magnet"] = SPRITES["magnet"]
+SPRITES["coin"] = [text("""
+    ..kkkk..
+    .kyccak.
+    kycyaaok
+    kcyakaok
+    kyyakaok
+    kyaaaaok
+    .kaaook.
+    ..kkkk..
+""")]
+
+# --- Ground. Pixels are steps on a ramp, 0 dark to 4 light, 5 and 6 accents, 7 ink. The game recolours them through the night. ---
+
+GROUND = {
+    "tuft": ["3..4.3.", ".3.4.3.", ".33433.", "..333.."],
+    "tuft2": ["..4...", "3.4.3.", ".3433."],
+    "flower": [".5...", "565..", ".5.5.", ".3565", ".3.5.", "..33."],
+    "flower2": ["..6..", ".656.", "..6..", "..3..", ".33.."],
+    "shroom": ["..555..", ".56555.", "5555565", "..444..", "..343.."],
+    "stone": ["..3344..", ".334444.", "23333443", "12233331", ".111111."],
+    "pebble": [".34.", "2334", ".11."],
+    "grave": ["..7777777..", ".733344437.", "73333344437", "73337333437", "73377733437", "73337333337", "73337333327", "72333333327", "72233333227", "11111111111"],
+    "cross": ["...777....", "...7347...", "7777347777", "7334334437", "7777337777", "...7337...", "...7327...", "...7327...", "..111111.."],
+    "stump": ["..777777..", ".74455447.", "7445544547", "7344444437", "7233233327", "7223233227", "1111111111"],
+    "bone": ["4....4.", "44334.4", ".4334..", "4.4..4."],
+    "slab": [".33333333.", "3444433333", "3333333332", "3333323332", ".22222222."],
+    "fence": [".7......7..", "747....747.", "7377777737.", "7344444437.", "7377777737.", "737....737.", "727....727.", "111....111."],
+}
+
+
+def tile(n=256):
+    """Base grass: three close shades in soft patches that wrap, with sparse blades. Low contrast on purpose."""
+    seed = [1]
+
+    def rnd():
+        seed[0] = seed[0] * 1103515245 + 12345 & 0x7fffffff
+        return seed[0] / 0x7fffffff
+
+    def field(cells):
+        v = [[rnd() for _ in range(cells)] for _ in range(cells)]
+
+        def at(x, y):
+            fx, fy = x * cells / n, y * cells / n
+            x0, y0 = int(fx), int(fy)
+            tx, ty = fx - x0, fy - y0
+            tx, ty = tx * tx * (3 - 2 * tx), ty * ty * (3 - 2 * ty)
+            p = lambda i, j: v[(y0 + j) % cells][(x0 + i) % cells]
+            return (p(0, 0) * (1 - tx) + p(1, 0) * tx) * (1 - ty) + (p(0, 1) * (1 - tx) + p(1, 1) * tx) * ty
+        return at
+    big, small = field(8), field(32)
+    px = {}
+    for y in range(n):
+        for x in range(n):
+            q = big(x // 2 * 2, y // 2 * 2) * .72 + small(x // 2 * 2, y // 2 * 2) * .28
+            px[x, y] = 1 if q < .39 else 3 if q > .64 else 2
+    for _ in range(260):
+        x, y = int(rnd() * n), int(rnd() * n)
+        c = min(3, px[x, y] + 1) if rnd() < .7 else max(1, px[x, y] - 1)
+        for a, b in ((0, 0), (0, 1), (2, 1), (1, 2)) if rnd() < .6 else ((0, 0), (1, 0)):
+            px[(x + a) % n, (y + b) % n] = c
+    return px
+
+
+# --- Lettering: our own 5 by 6 capitals, used for every word in the game. ---
+
+FONT = dict(zip("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.,:!?+-%/'()*", """
+.###. #...# #...# ##### #...# #...#|####. #...# ####. #...# #...# ####.|.#### #.... #.... #.... #.... .####|####. #...# #...# #...# #...# ####.
+##### #.... ####. #.... #.... #####|##### #.... ####. #.... #.... #....|.#### #.... #..## #...# #...# .####|#...# #...# ##### #...# #...# #...#
+### .#. .#. .#. .#. ###|..### ...#. ...#. ...#. #..#. .##..|#...# #..#. ###.. #..#. #...# #...#|#.... #.... #.... #.... #.... #####
+#...# ##.## #.#.# #...# #...# #...#|#...# ##..# #.#.# #..## #...# #...#|.###. #...# #...# #...# #...# .###.|####. #...# #...# ####. #.... #....
+.###. #...# #...# #.#.# #..#. .##.#|####. #...# #...# ####. #..#. #...#|.#### #.... .###. ....# ....# ####.|##### ..#.. ..#.. ..#.. ..#.. ..#..
+#...# #...# #...# #...# #...# .###.|#...# #...# #...# #...# .#.#. ..#..|#...# #...# #...# #.#.# ##.## #...#|#...# .#.#. ..#.. ..#.. .#.#. #...#
+#...# #...# .#.#. ..#.. ..#.. ..#..|##### ...#. ..#.. .#... #.... #####|.###. #...# #..## ##..# #...# .###.|.#. ##. .#. .#. .#. ###
+####. ....# ..##. .#... #.... #####|####. ....# .###. ....# ....# ####.|#..#. #..#. #..#. ##### ...#. ...#.|##### #.... ####. ....# ....# ####.
+.###. #.... ####. #...# #...# .###.|##### ....# ...#. ..#.. ..#.. ..#..|.###. #...# .###. #...# #...# .###.|.###. #...# #...# .#### ....# .###.
+. . . . . #|.. .. .. .. .# #.|. # . . # .|# # # # . #|###. ...# .##. .#.. .... .#..|... ... .#. ### .#. ...|... ... ... ### ... ...
+##..# ##.#. ..#.. ..#.. .#.## #..##|...# ..#. ..#. .#.. .#.. #...|# # . . . .|.# #. #. #. #. .#|#. .# .# .# .# #.|... #.# .#. #.# ... ...
+""".replace("\n", "|").strip("|").split("|")))
+FONT = {c: g.split(" ") for c, g in FONT.items()}
+assert all(len(g) == 6 and len({len(r) for r in g}) == 1 for g in FONT.values()), [c for c, g in FONT.items() if len(g) != 6]
+
+
+def write(g, msg, x, y, c):
+    for ch in msg.upper():
+        if ch in FONT:
+            g.stamp([r.replace("#", c) for r in FONT[ch]], x, y)
+            x += len(FONT[ch][0])
+        else:
+            x += 2
+        x += 1
+    return x
+
+
+# --- Wordmark: DUSK as four blocks with the sunset falling through them. ---
+
+def wordmark():
+    g = Grid(92, 30)
+    bands = "ccyyyaaaaoooorrrrrwwwwvvvv"
+    letters = [
+        [[(0, 0), (12, 0), (19, 7), (19, 17), (12, 24), (0, 24)], [(7, 6), (10, 6), (13, 9), (13, 15), (10, 18), (7, 18)]],
+        [[(0, 0), (7, 0), (7, 16), (9, 18), (11, 18), (13, 16), (13, 0), (20, 0), (20, 18), (14, 24), (6, 24), (0, 18)]],
+        [[(6, 0), (19, 0), (19, 6), (8, 6), (7, 7), (7, 8), (8, 9), (14, 9), (20, 14), (20, 19), (15, 24), (0, 24), (0, 18), (12, 18), (13, 17), (13, 16), (12, 15), (5, 15), (0, 10), (0, 5)]],
+        [[(0, 0), (7, 0), (7, 8), (13, 0), (21, 0), (12.5, 11.5), (21, 24), (13, 24), (7, 15.5), (7, 24), (0, 24)]],
+    ]
+    x = 2
+    for solid, *holes in letters:
+        shape = Grid(92, 30)
+        move = lambda pts: [(a + x, b + 2) for a, b in pts]
+        shape.poly(move(solid), lambda _, yy: bands[yy - 2])
+        for h in holes:
+            shape.poly(move(h), ".")
+        g.px.update(shape.px)
+        x += 22
+    face = dict(g.px)
+    for (a, b) in face:  # a solid drop, one block deep
+        for d in (1, 2):
+            if (a, b + d) not in face:
+                g.set(a, b + d, "k")
+    g.outline()
+    return g
+
+
+# --- Key art: the field at sundown. Same 3x pixel as the game. ---
+
+def sky(g, horizon, cx, r, bands, sun="ccyyyy"):
+    """Flat sky bands that bow around the sun."""
+    for y in range(g.h):
+        for x in range(g.w):
+            d = math.hypot((x + .5 - cx) * .8, (y + .5 - horizon) * 1.25)
+            g.set(x, y, bands[min(len(bands) - 1, int(max(0, d - r) / (g.h * 1.25 / len(bands))))])
+    for y in range(horizon + 1):
+        for x in range(g.w):
+            if math.hypot(x + .5 - cx, y + .5 - horizon + r * .25) <= r:
+                k = (y - (horizon - r * 1.25)) / (r * 1.25)
+                cut = k > .5 and int((k - .5) * r * .55) % 3 == 2
+                if not cut:
+                    g.set(x, y, sun[min(len(sun) - 1, int(k * len(sun)))])
+
+
+def hill(g, base, amp, freq, phase, c, lip=None):
+    for x in range(g.w):
+        top = int(base - amp * (math.sin(x * freq + phase) + .45 * math.sin(x * freq * 2.7 + phase * 2)))
+        for y in range(max(0, top), g.h):
+            g.set(x, y, lip if lip and y == top else c)
+
+
+def tree(g, x, y, h, c):
+    """A bare tree, drawn as thick straight limbs."""
+    def limb(x, y, ang, length, w):
+        for i in range(int(length)):
+            for a in range(max(1, int(w))):
+                g.set(int(x + a - w / 2), int(y), c)
+            x += math.cos(ang)
+            y += math.sin(ang)
+        if length > 5:
+            limb(x, y, ang - .55, length * .62, w * .6)
+            limb(x, y, ang + .65, length * .55, w * .6)
+    limb(x, y, -math.pi / 2, h * .42, h * .09 + 1)
+
+
+def flat(g, c):
+    n = Grid(g.w, g.h)
+    n.px = {p: c for p in g.px}
+    return n
+
+
+def field(w=520, h=300):
+    g = Grid(w, h)
+    horizon = int(h * .64)
+    sky(g, horizon, w // 2, 62, "aoorrwwvvnnnk")
+    r = 7
+    for _ in range(70):  # stars, only in the dark bands
+        r = r * 16807 % 2147483647
+        x, y = r % w, r // w % int(h * .5)
+        if g.px[x, y] in "nk":
+            g.set(x, y, "l" if r % 3 else "c")
+    hill(g, horizon + 2, 7, .021, 1.0, "w", "r")
+    # the Warden's keep, far off
+    kx = int(w * .79)
+    for a, b, hh in ((-15, 6, 26), (-7, 14, 18), (9, 7, 34), (3, 5, 22)):
+        g.poly([(kx + a, horizon - hh), (kx + a + b, horizon - hh), (kx + a + b, horizon + 8), (kx + a, horizon + 8)], "w")
+        for i in range(0, b, 3):
+            g.set(kx + a + i, horizon - hh - 1, "w")
+    g.poly([(kx + 8, horizon - 34), (kx + 12.5, horizon - 46), (kx + 17, horizon - 34)], "w")
+    g.set(kx + 12, horizon - 26, "y")
+    g.set(kx + 12, horizon - 25, "a")
+    hill(g, horizon + 20, 8, .016, 3.4, "v")
+    hill(g, horizon + 38, 6, .013, .4, "n")
+    for x, tall in ((.17, 88), (.27, 52), (.90, 70)):
+        x = int(w * x)
+        tree(g, x, next(y for y in range(horizon + 22, h) if g.px[x, y] == "n") + 3, tall, "n")
+    ink = {"7": "k", "5": "v", "3": "n", "4": "v", "2": "n", "1": "k"}
+    for name, x, dy in (("grave", .30, 27), ("cross", .36, 26), ("grave", .66, 27), ("fence", .71, 28), ("fence", .731, 28), ("cross", .10, 27), ("stump", .80, 30)):
+        y = next(y for y in range(horizon + 22, h) if g.px[int(w * x), y] == "n")
+        rows = GROUND[name]
+        g.stamp(["".join(ink.get(c, c) for c in r) for r in rows], int(w * x), y - len(rows) + 3)
+    hill(g, horizon + 62, 5, .024, 2.0, "k")
+    for x in range(0, w, 3):  # grass along the near edge
+        y = next((y for y in range(horizon + 40, h) if g.px[x, y] == "k"), None)
+        if y:
+            for i in range((x * 7919) % 5):
+                g.set(x + (i > 2), y - i, "k")
+    for name, x, y in ((0, .36, .24), (1, .44, .14), (2, .61, .2), (0, .69, .3)):
+        g.stamp(["".join(flat(SPRITES["bat"][name], "k").px.get((a, b), ".") for a in range(16)) for b in range(10)], int(w * x), int(h * y))
+    return g
+
+
+# --- Icon: one face against one sun. 64 by 64. ---
+
+def icon():
+    g = Grid(64, 64)
+    sky(g, 46, 32, 29, "orrwwvvnnn", "ccyyyy")
+    for x, y in ((6, 6), (14, 13), (55, 5), (59, 17), (47, 9), (4, 22)):
+        g.set(x, y, "c")
+    hill(g, 53, 2, .11, 2.2, "v", "V")
+    g2 = Grid(64, 64)
+    # body
+    g2.poly([(14, 64), (17, 54), (25, 49), (39, 49), (47, 54), (50, 64)], lambda x, y: "B" if x + y < 78 and x < 27 else "b")
+    # face
+    g2.poly([(19, 33), (45, 33), (45, 47), (41, 53), (23, 53), (19, 47)], lambda x, y: "t" if x > 41 or y < 36 else "p")
+    # beard
+    g2.poly([(19, 45), (24, 48), (40, 48), (45, 45), (44, 54), (38, 61), (32, 63), (26, 61), (20, 54)], lambda x, y: "T" if x > 40 or x + y > 94 else "c")
+    for x in (26, 37):  # eyes
+        g2.poly([(x, 38), (x + 4, 38), (x + 4, 46), (x, 46)], "k")
+        g2.poly([(x + 2, 39), (x + 4, 39), (x + 4, 41), (x + 2, 41)], "c")
+    # hat
+    g2.poly([(20, 30), (24, 18), (30, 9), (38, 5), (47, 6), (52, 11), (52, 16), (47, 13), (42, 14), (41, 19), (44, 30)],
+            lambda x, y: "q" if x < 27 + (18 - y) * .55 and y < 27 and x - (30 - y) * .5 < 22 else "B" if x < 37 else "b")
+    g2.poly([(19, 25), (43, 25), (45, 31), (18, 31)], lambda x, y: "y" if x < 27 else "a" if x < 39 else "o")
+    g2.poly([(29, 24), (36, 24), (36, 32), (29, 32)], "k")
+    g2.poly([(31, 26), (34, 26), (34, 30), (31, 30)], "c")
+    g2.poly([(7, 33), (12, 30), (52, 30), (57, 33), (57, 36), (50, 38), (14, 38), (7, 36)], lambda x, y: "q" if y < 32 and x < 30 or y < 31 and x < 38 else "B" if y < 35 - (x > 46) else "b")
+    g2.outline()
+    g.px.update({p: c for p, c in g2.px.items()})
+    return g
+
+
+# --- Sheets ---
+
+def png(path, w, h, at, scale=1):
+    raw = bytearray()
+    for y in range(h):
+        row = b"".join(bytes(at(x, y)) * scale for x in range(w))
+        raw += (b"\0" + row) * scale
+
+    def chunk(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+    Path(path).write_bytes(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w * scale, h * scale, 8, 6, 0, 0, 0))
+                           + chunk(b"IDAT", zlib.compress(bytes(raw), 9)) + chunk(b"IEND", b""))
+
+
+def pack(sprites, width=256):
+    """Shelf packing, a clear pixel between neighbours."""
+    todo = sorted(((n, i, g) for n, fs in sprites.items() for i, g in enumerate(fs)), key=lambda s: (-s[2].h, s[0], s[1]))
+    x = y = tall = 0
+    where, px = {}, {}
+    for n, i, g in todo:
+        if x + g.w > width:
+            x, y, tall = 0, y + tall + 1, 0
+        where.setdefault(n, {})[i] = (x, y, g.w, g.h)
+        px.update({(x + a, y + b): c for (a, b), c in g.px.items()})
+        x, tall = x + g.w + 1, max(tall, g.h)
+    return where, px, y + tall + 1
+
+
+def look(g, clear=(0, 0, 0, 0)):
+    return lambda x, y: (*RGB[g.px[x, y]], 255) if (x, y) in g.px else clear
+
+
+def svg(g, size, body, clip):
+    """Runs of pixels as rects, so the icon stays sharp at any size."""
+    cell = body / g.w
+    off = (size - body) / 2
+    out = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {size} {size}" shape-rendering="crispEdges">',
+           f'<clipPath id="c"><rect x="{off}" y="{off}" width="{body}" height="{body}" rx="{clip}"/></clipPath><g clip-path="url(#c)">']
+    for y in range(g.h):
+        x = 0
+        while x < g.w:
+            c, n = g.px.get((x, y)), 1
+            while x + n < g.w and g.px.get((x + n, y)) == c:
+                n += 1
+            if c:
+                out.append(f'<path fill="#{PAL[c]}" d="M{off + x * cell:g} {off + y * cell:g}h{n * cell:g}v{cell:g}h-{n * cell:g}z"/>')
+            x += n
+    return "\n".join(out + ["</g></svg>", ""])
+
+
+def main():
+    where, px, h = pack(SPRITES)
+    # The bottom half is the same sheet in one flat colour, for the hit flash.
+    white = (255, 250, 236, 255)
+    png(ROOT / "art/sprites.png", 256, h * 2,
+        lambda x, y: ((*RGB[px[x, y]], 255) if (x, y) in px else white if (x, y - h) in px else (0, 0, 0, 0)))
+
+    # Ground art holds ramp steps, not colours: red = step * 32.
+    step = lambda c: (int(c) * 32, 0, 0, 255)
+    base = tile()
+    png(ROOT / "art/ground.png", 256, 256, lambda x, y: step(base[x, y]))
+    gw, gp, gh = pack({n: [text("\n".join(r))] for n, r in GROUND.items()}, 128)
+    png(ROOT / "art/props.png", 128, gh, lambda x, y: step(gp[x, y]) if (x, y) in gp else (0, 0, 0, 0))
+
+    letters, fx, fpx = {}, 0, set()
+    for c, rows in FONT.items():
+        letters[c] = (fx, len(rows[0]))
+        fpx |= {(fx + x, y) for y, r in enumerate(rows) for x, v in enumerate(r) if v == "#"}
+        fx += len(rows[0]) + 1
+    png(ROOT / "art/font.png", fx, 6, lambda x, y: (255, 255, 255, 255 if (x, y) in fpx else 0))
+
+    word, art, ico = wordmark(), field(), icon()
+    png(ROOT / "art/wordmark.png", word.w, word.h, look(word))
+    png(ROOT / "art/title.png", art.w, art.h, look(art))
+    (ROOT / "icon.svg").write_text(svg(ico, 1024, 832, 186))
+
+    out = ["class_name Atlas", "## Written by tools/art.py. Do not edit.", "", f"const FLASH := {h}", "const SPRITES := {"]
+    for n in sorted(where):
+        out.append(f'\t"{n}": [' + ", ".join("Rect2(%d, %d, %d, %d)" % where[n][i] for i in sorted(where[n])) + "],")
+    out += ["}", "const PROPS := {"]
+    out += [f'\t"{n}": Rect2(%d, %d, %d, %d),' % gw[n][0] for n in sorted(gw)]
+    out += ["}", "const FONT := {"]
+    out += ['\t"%s": Vector2i(%d, %d),' % (c, *v) for c, v in letters.items()]
+    out += ["}", "const PAL := {"]
+    out += [f'\t"{k}": Color("{v}"),' for k, v in PAL.items()]
+    (ROOT / "scripts/atlas.gd").write_text("\n".join(out + ["}", ""]))
+
+    if "--preview" in sys.argv:
+        d = Path(sys.argv[sys.argv.index("--preview") + 1])
+        bg = (52, 38, 84, 255)
+        png(d / "sheet.png", 256, h, lambda x, y: (*RGB[px[x, y]], 255) if (x, y) in px else bg, 5)
+        png(d / "title.png", art.w, art.h, look(art), 2)
+        png(d / "word.png", word.w, word.h, look(word, bg), 8)
+        png(d / "icon.png", 64, 64, look(ico), 10)
+        png(d / "font.png", fx, 6, lambda x, y: (255, 255, 255, 255) if (x, y) in fpx else bg, 4)
+    print(f"{len(SPRITES)} sprites, {sum(map(len, SPRITES.values()))} frames, sheet 256x{h * 2}, {len(PAL)} colours")
+
+
+main()

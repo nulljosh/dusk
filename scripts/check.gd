@@ -1,0 +1,96 @@
+class_name Check
+## Self-check with no window: godot --headless --path . -- --check
+
+const DT := 1.0 / 60
+
+var bad := 0
+
+
+func want(ok: bool, what: String) -> void:
+	if not ok:
+		bad += 1
+	print("PASS " if ok else "FAIL ", what)
+
+
+func play(run_seed: int, move: bool, hero := 0, until := 900.0) -> Sim:
+	var g := Sim.new()
+	g.quiet = true
+	g.hero = hero
+	g.start(run_seed)
+	var bounds := true
+	var evolved := true
+	var began := Time.get_ticks_usec()
+	var slowest := 0
+	while g.state != Sim.State.DEAD and g.state != Sim.State.WON and g.t < until:
+		if move:
+			g.bot()
+		elif g.state == Sim.State.LEVEL_UP:
+			g.pick(0)
+		if g.state == Sim.State.PLAYING:
+			var a := Time.get_ticks_usec()
+			g.step(DT)
+			slowest = maxi(slowest, Time.get_ticks_usec() - a)
+		if g.hp > g.max_hp + 0.01 or g.enemies.size() > Sim.ENEMY_CAP + 6:
+			bounds = false
+		for i: String in g.levels:
+			if g.lv(i) > 6 or (g.lv(i) == 6 and g.lv(Rules.ITEMS[i].partner) == 0):
+				evolved = false
+	print("%s seed %d: %s at %s, level %d, %d kills, %.2f ms a step, slowest %.1f ms" % [
+		Rules.HEROES[hero].name if move else "Idle", run_seed, Sim.State.keys()[g.state], Rules.stamp(g.t), g.level, g.kills,
+		(Time.get_ticks_usec() - began) / 1000.0 / (g.t * 60), slowest / 1000.0])
+	if not bounds or not evolved:
+		want(false, "seed %d stays in bounds and evolves only with a partner" % run_seed)
+	return g
+
+
+func fresh() -> Sim:
+	var g := Sim.new()
+	g.start(1)
+	return g
+
+
+func run() -> int:
+	for s in [1, 2, 3]:
+		var g := play(s, false)
+		want(g.state == Sim.State.DEAD and g.t < 300, "standing still loses (seed %d)" % s)
+	var wins := 0
+	for s in range(1, 5):
+		var g := play(s, true, s % 3)
+		want(g.level > 5, "the bot levels up (seed %d)" % s)
+		wins += int(g.state == Sim.State.WON)
+	want(wins > 0, "a run can be won (%d of 4)" % wins)
+	var one := play(9, true, 0, 240)
+	var two := play(9, true, 0, 240)
+	want(one.t == two.t and one.kills == two.kills and one.level == two.level and one.pos == two.pos, "same seed, same run")
+
+	var g := fresh()
+	g.t = Sim.RUN_LENGTH
+	g.step(DT)
+	g.warden.hp = 0
+	g.hp = -1
+	g.step(DT)
+	want(g.state == Sim.State.WON, "killing the Warden wins")
+
+	g = fresh()
+	g.add_gem(Vector2(900, 0), 1)
+	g.take("magnet")
+	want(g.gems[0].pulled, "the magnet pulls gems")
+	g.add("ghoul").pos = Vector2(50, 0)
+	g.take("bomb")
+	g._reap()
+	want(g.enemies.is_empty(), "the bomb clears the screen")
+	g.take("chest")
+	want(g.pending > 0, "the chest gives a level")
+
+	g = fresh()
+	for i in ["bolt", "blades", "aura", "nova"]:
+		g = fresh()
+		g.levels = {i: 1}
+		var e := g.add("brute")
+		e.pos = Vector2(85, 0)
+		for n in 30:
+			g._move_enemies(0.0)
+			g._fire(DT)
+			g._move_shots(DT)
+		want(e.hp < 110, "%s hurts" % i)
+	return bad

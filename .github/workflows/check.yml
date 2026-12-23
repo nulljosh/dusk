@@ -3,8 +3,30 @@ on: [push, pull_request]
 permissions: { contents: read }
 jobs:
   check:
-    runs-on: macos-15
-    timeout-minutes: 10
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - run: swiftc -O *.swift -o dusk-check && ./dusk-check --check
+      - run: sh tools/godot_ci.sh 2>&1 | tee import.log; if grep -E "SCRIPT ERROR|Parse Error" import.log; then exit 1; fi
+      - name: Art on disk matches the script that draws it
+        run: python3 tools/art.py && git diff --exit-code -- scripts/atlas.gd icon.svg
+      - name: Play it with no window
+        run: |
+          ./godot-bin --headless --path . -- --check 2>&1 | tee check.log
+          if grep -E "FAIL|SCRIPT ERROR" check.log; then exit 1; fi
+          grep -q "same seed, same run" check.log
+  shots:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libgl1-mesa-dri >/dev/null
+      - run: sh tools/godot_ci.sh
+      - name: Draw every screen
+        run: |
+          xvfb-run -s "-screen 0 1280x800x24" ./godot-bin --path . --audio-driver Dummy --fixed-fps 60 -- --shots "$PWD/build/shots" 2>&1 | tee shots.log
+          if grep -E "SCRIPT ERROR|SHADER ERROR" shots.log; then exit 1; fi
+          grep -q "SHOTS DONE" shots.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: shots, path: build/shots }
