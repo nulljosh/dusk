@@ -244,3 +244,48 @@ func snap(path: String) -> void:
 		await RenderingServer.frame_post_draw
 		main.get_viewport().get_texture().get_image().save_png(path)
 	print("shot ", path.get_file(), " at ", Rules.stamp(main.sim.t))
+
+
+## The worst ten seconds of each field, as fast as this machine can draw them.
+func bench(m: Node2D) -> void:
+	main = m
+	main.set_process(false)
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	await frame()
+	main.view = main.get_viewport_rect().size
+	print("BENCH %s, %s" % [RenderingServer.get_video_adapter_name(), DisplayServer.window_get_size()])
+	for field in Rules.FIELDS.size():
+		var g := _start(3, 1, field)
+		g.t = 560.0
+		g.level = 60
+		g.levels = {blades = 6, boots = 5, bolt = 6, haste = 5, nova = 5, aura = 5, bell = 5, boomerang = 5, flare = 5}
+		g.quiet = false
+		main.sim = g
+		main.new_run()
+		var times := PackedFloat32Array()
+		var most := 0
+		var rules := 0.0
+		var parts := {}
+		for i in 1200:
+			var began := Time.get_ticks_usec()
+			_nudge(g)
+			while g.enemies.size() < Sim.ENEMY_CAP:
+				g.add(Rules.FIELDS[field].cast[g.enemies.size() % 4])
+			var thought := Time.get_ticks_usec()
+			main.animate(DT)
+			var moved := Time.get_ticks_usec()
+			await frame()
+			if i >= 600:
+				rules += (thought - began) / 1000.0
+				parts.animate = parts.get("animate", 0.0) + (moved - thought) / 1000.0
+				parts.draw = parts.get("draw", 0.0) + (Time.get_ticks_usec() - moved) / 1000.0
+				times.append((Time.get_ticks_usec() - began) / 1000.0)
+				most = maxi(most, g.enemies.size())
+		times.sort()
+		var total := 0.0
+		for ms in times:
+			total += ms
+		print("BENCH %s: %d enemies, %.0f frames a second, slowest one in a hundred %.1f ms" % [Rules.FIELDS[field].name, most, 1000.0 * times.size() / total, times[int(times.size() * 0.99)]])
+		print("BENCH   rules %.1f ms, effects %.1f, drawing %.1f; %d gems, %d effects, %d marks" % [rules / times.size(), parts.animate / times.size(), parts.draw / times.size(), g.gems.size(), main.fx.size(), main.marks.size()])
+	print("BENCH DONE")
+	main.get_tree().quit()

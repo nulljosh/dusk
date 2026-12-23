@@ -1,6 +1,6 @@
 extends Node2D
 ## Window, input, saves, music and all drawing. The game itself is sim.gd.
-## Flags after `--`: --demo [FIELD] (the bot plays in the window), --check, --shots DIR, --film trailer|run (with --write-movie).
+## Flags after `--`: --demo [FIELD] (the bot plays in the window), --check, --shots DIR, --film trailer|run (with --write-movie), --bench (how fast is a full crowd).
 
 const S := 3.0  # screen pixels per art pixel, everywhere in the field
 const SHEET := preload("res://art/sprites.png")
@@ -104,10 +104,11 @@ func _ready() -> void:
 	add_child(sound)
 
 	var film := args.find("--film")
+	var bench := args.has("--bench")
 	var shots := args.find("--shots")
 	var show := args.find("--demo")
 	demo = show >= 0
-	filming = film >= 0 or shots >= 0 or demo
+	filming = film >= 0 or shots >= 0 or demo or bench
 	if not filming:
 		save.load(SAVE)
 		sim.hero = clampi(num("hero"), 0, Rules.HEROES.size() - 1)
@@ -129,6 +130,9 @@ func _ready() -> void:
 	if film >= 0:
 		camera_man = Film.new()
 		camera_man.play(self, args[film + 1])
+	elif bench:
+		camera_man = Film.new()
+		camera_man.bench(self)
 	elif shots >= 0:
 		camera_man = Film.new()
 		camera_man.shots(self, args[shots + 1])

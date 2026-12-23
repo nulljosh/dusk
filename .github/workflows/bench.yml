@@ -1,0 +1,20 @@
+name: bench
+on:
+  workflow_dispatch:
+  push: { branches: [bench] }  # push here to time a full crowd on a real Mac
+permissions: { contents: read }
+jobs:
+  mac:
+    runs-on: macos-15
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Godot
+        run: |
+          curl -fsSLO https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/Godot_v4.7.2-stable_macos.universal.zip
+          unzip -q Godot_v4.7.2-stable_macos.universal.zip && ./Godot.app/Contents/MacOS/Godot --headless --path . --import >/dev/null 2>&1
+      - name: Time a full crowd
+        run: |
+          ./Godot.app/Contents/MacOS/Godot --path . --audio-driver Dummy -- --bench 2>&1 | tee bench.log & p=$!
+          for i in $(seq 180); do grep -q "BENCH DONE" bench.log 2>/dev/null && break; sleep 1; done
+          grep BENCH bench.log; grep -q "BENCH DONE" bench.log

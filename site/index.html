@@ -34,7 +34,7 @@
 <footer><a href="https://github.com/nulljosh/dusk">Source</a><a href="https://github.com/nulljosh/dusk/blob/main/docs/ROADMAP.md">Roadmap</a><a href="/privacy">Privacy</a><a href="https://jaybulb.com">Jaybulb</a></footer>
 <script>
 const clock=document.getElementById("clock"),film=document.getElementById("trailer");
-const tick=()=>{const s=Math.round(600*Math.min(1,scrollY/Math.max(1,document.documentElement.scrollHeight-innerHeight)));clock.textContent=Math.floor(s/60)+":"+String(s%60).padStart(2,"0")};
+const tick=()=>{const s=Math.round(600*Math.min(1,scrollY/Math.max(1,document.documentElement.scrollHeight-innerHeight)));clock.textContent=Math.floor(s/60)+":"+String(s%60).padStart(2,"0");clock.style.opacity=scrollY<40&&innerWidth<600?0:1};
 addEventListener("scroll",tick,{passive:true});addEventListener("resize",tick);tick();
 if(!matchMedia("(prefers-reduced-motion: reduce)").matches)new IntersectionObserver(e=>e[0].isIntersecting?film.play().catch(()=>{}):film.pause(),{threshold:.4}).observe(film);
 const os=/Mac/.test(navigator.platform)&&navigator.maxTouchPoints<2?"mac":/Win/.test(navigator.platform)?"windows":/Linux/.test(navigator.platform)&&!/Android/.test(navigator.userAgent)?"linux":"";

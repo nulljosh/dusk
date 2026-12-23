@@ -11,17 +11,14 @@ Done when a stranger can download it, play a run with a pad or keys, hear it, an
 Done when the second field feels like a new place, not a new colour.
 
 ## 3 to 10
-3. Play it on a web page
 4. Phone and tablet, one thumb (the browser version already plays on a phone, 2026-12-23; the apps are left)
 5. Two players, one keyboard
-6. The Orchard, third field, and a boss that is a tree
 7. Relics: one odd rule per run that changes how you play
 8. The nightly run: same seed for everyone, one try, one table
 9. A story told in graves: read a stone, learn who the Warden was
 10. The bell tower: beat three fields to open the last one, and the real ending
 
 ## 11 to 20: More to be
-11. Hero five, the Bellringer
 12. A second first weapon for every hero
 13. Pets that fetch gems
 14. Hats

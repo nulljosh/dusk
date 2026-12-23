@@ -1,6 +1,6 @@
 <img src="icon.svg" width="96" height="96" alt="Dusk icon: a mage in front of the setting sun">
 
-![version](https://img.shields.io/badge/version-v2.0.0-blue) [![check](https://github.com/nulljosh/dusk/actions/workflows/check.yml/badge.svg)](https://github.com/nulljosh/dusk/actions/workflows/check.yml) ![license](https://img.shields.io/badge/license-Apache%202.0-green)
+![version](https://img.shields.io/badge/version-v3.0.0-blue) [![check](https://github.com/nulljosh/dusk/actions/workflows/check.yml/badge.svg)](https://github.com/nulljosh/dusk/actions/workflows/check.yml) ![license](https://img.shields.io/badge/license-Apache%202.0-green)
 
 Dusk is a small survivors game. You move, your weapons fire on their own, and the crowd keeps growing. Last ten minutes, from sundown to the red moon, then kill the Warden and let the sun out. Beat it and the Marsh opens: new water, new enemies, and the Ferryman. Past the Marsh is the Orchard, where the fruit gets up and one of the trees is looking at you.
 
