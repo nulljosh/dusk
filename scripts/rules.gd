@@ -12,6 +12,8 @@ const ITEMS := {
 	"heart": {name = "Heart", partner = "", evolved = "", blurb = "+20 health, slow healing", color = "6f9bff"},
 	"boomerang": {name = "Boomerang", partner = "magnet", evolved = "Comet", blurb = "Flies out and comes back, cutting both ways", grown = "Six at once, all the way round", color = "ffb056"},
 	"flare": {name = "Flare", partner = "wick", evolved = "Wildfire", blurb = "Lands on the crowd and bursts", grown = "Five bursts, far wider", color = "f4805c"},
+	"bell": {name = "Bell", partner = "buckle", evolved = "Curfew", blurb = "Rings out and shoves everyone back", grown = "A huge toll that leaves them dazed", color = "ffdc7c"},
+	"buckle": {name = "Buckle", partner = "", evolved = "", blurb = "Everything hurts you 8% less", color = "6f9bff"},
 	"wick": {name = "Wick", partner = "", evolved = "", blurb = "Aura and bursts reach 10% further", color = "6f9bff"},
 	"magnet": {name = "Magnet", partner = "", evolved = "", blurb = "Pick up gems from further", color = "6f9bff"},
 }
@@ -21,18 +23,26 @@ const HEROES := [
 	{name = "Knight", item = "blades"},
 	{name = "Witch", item = "aura"},
 	{name = "Ranger", item = "boomerang"},
+	{name = "Monk", item = "bell"},
 ]
+## The best time, in seconds, that brings each hero along. Beating a boss brings them too.
+const HERO_AT := [0, 0, 0, 300, 480]
 
 ## Where a run happens. tough: enemy health. cast: the first enemies, then three that join later, the last one heavy.
 const FIELDS := [
 	{name = "The Field", tough = 1.0, cast = ["bat", "ghoul", "bones", "brute"], flock = "bat", elite = "elite", boss = "warden", boss_name = "The Warden", help = "bones", plans = ["charge", "ring", "call"]},
 	{name = "The Marsh", tough = 1.12, cast = ["croaker", "wisp", "mudling", "snag"], flock = "wisp", elite = "toad", boss = "ferryman", boss_name = "The Ferryman", help = "croaker", plans = ["charge", "spiral", "drag", "call"]},
+	{name = "The Orchard", tough = 1.2, cast = ["windfall", "wasp", "bushel", "rootling"], flock = "wasp", elite = "queen", boss = "oldtree", boss_name = "The Old Tree", help = "windfall", plans = ["roots", "ring", "roots", "call", "spiral"]},
 ]
+
+## What falls out of a big one when it breaks.
+const SPLIT := {mudling = "mudlet", bushel = "windfall"}
 
 ## In the order you are likely to meet them.
 const NAMES := {
 	"bat": "Bat", "ghoul": "Ghoul", "bones": "Bones", "brute": "Brute", "elite": "Lantern Jack", "warden": "The Warden", "croaker": "Croaker",
 	"wisp": "Wisp", "mudling": "Mudling", "mudlet": "Mudlet", "snag": "Snag", "toad": "Toad King", "ferryman": "The Ferryman",
+	"windfall": "Windfall", "wasp": "Wasp", "bushel": "Bushel", "rootling": "Stump", "queen": "Wasp Queen", "oldtree": "The Old Tree",
 }
 
 ## Lost things. One turns up in each run, and the almanac keeps them.
@@ -92,7 +102,23 @@ static var KINDS := {
 	"snag": Kind.new("snag", 135, 50, 20, 24, 6),
 	"toad": Kind.new("toad", 760, 92, 26, 46, 30, "hop", 1),
 	"ferryman": Kind.new("ferryman", 2300, 108, 35, 66, 0, "walk", 2),
+	"windfall": Kind.new("windfall", 9, 74, 6, 14, 1),
+	"wasp": Kind.new("wasp", 8, 88, 5, 13, 1, "weave"),
+	"bushel": Kind.new("bushel", 40, 62, 10, 18, 2),
+	"rootling": Kind.new("rootling", 145, 48, 20, 26, 6),
+	"queen": Kind.new("queen", 800, 86, 26, 46, 30, "weave", 1),
+	"oldtree": Kind.new("oldtree", 2600, 62, 35, 68, 0, "walk", 2),
 }
+
+
+## Everyone you can meet on one field, smallest first.
+static func creatures(field: int) -> Array:
+	var all: Array = []
+	for id: String in FIELDS[field].cast:
+		for one: String in [id, SPLIT.get(id, id)]:
+			if not all.has(one):
+				all.append(one)
+	return all + [FIELDS[field].elite, FIELDS[field].boss]
 
 
 static func perk_cost(level: int) -> int:

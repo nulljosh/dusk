@@ -17,6 +17,10 @@ const SCENES := [
 	[430.0, 0, 44, {bolt = 5, flare = 6, wick = 3, boomerang = 3, aura = 3}, "", 1],
 	[628.0, 3, 64, {boomerang = 6, magnet = 5, flare = 5, blades = 3}, "spiral", 1],
 	[629.0, 1, 64, {blades = 6, boots = 5, flare = 4, bolt = 4}, "drag", 1],
+	[30.0, 4, 4, {bell = 2}, "", 2],
+	[260.0, 4, 26, {bell = 4, bolt = 3, buckle = 2}, "", 2],
+	[440.0, 2, 46, {aura = 5, bell = 6, buckle = 5, nova = 3}, "", 2],
+	[631.0, 4, 64, {bell = 6, buckle = 5, boomerang = 5, blades = 4}, "roots", 2],
 ]
 
 var main: Node2D
@@ -40,7 +44,7 @@ func _start(run_seed: int, hero: int, field := 0) -> Sim:
 	g.quiet = true
 	g.hero = hero
 	g.field = field
-	if field == 1:
+	if field > 0:
 		g.perks = {health = 3, damage = 3}  # what the coins from beating the Warden buy
 	g.start(run_seed)
 	return g
@@ -142,13 +146,18 @@ func shots(m: Node2D, dir: String) -> void:
 	main.save.set_value("dusk", "won_0", 1)
 	main.save.set_value("dusk", "field", 1)
 	await snap(dir + "/title_marsh.png")
-	for id in ["bat", "ghoul", "bones", "brute", "elite", "warden", "croaker", "wisp"]:
+	main.save.set_value("dusk", "won_1", 1)
+	main.save.set_value("dusk", "field", 2)
+	await snap(dir + "/title_orchard.png")
+	for id in ["bat", "ghoul", "bones", "brute", "elite", "warden", "croaker", "wisp", "windfall", "queen"]:
 		main.save.set_value("dusk", "met_" + id, id.length() * 137)
-	for id in ["bolt", "aura", "flare"]:
+	for id in ["bolt", "aura", "flare", "bell"]:
 		main.save.set_value("dusk", "made_" + id, 1)
 	main.almanac = true
 	await snap(dir + "/almanac.png")
-	main.page = 1
+	main.page = 2
+	await snap(dir + "/almanac_orchard.png")
+	main.page = 3
 	for i in [0, 2, 5, 7]:
 		main.save.set_value("dusk", "kept_%d" % i, 1)
 	await snap(dir + "/keepsakes.png")
@@ -182,11 +191,11 @@ func shots(m: Node2D, dir: String) -> void:
 		while g.state == Sim.State.LEVEL_UP:
 			g.bot(true)
 		g.quiet = false
-		for i in (70 if scene[4] == "spiral" else 24) if t > Sim.RUN_LENGTH else 12:
+		for i in (70 if scene[4] in ["spiral", "roots"] else 24) if t > Sim.RUN_LENGTH else 12:
 			_nudge(g)
 			main.animate(DT)
 		g.quiet = true
-		await snap("%s/%s_%03d.png" % [dir, ["field", "marsh"][g.field], t])
+		await snap("%s/%s_%03d.png" % [dir, ["field", "marsh", "orchard"][g.field], t])
 	g.state = Sim.State.PAUSED
 	await snap(dir + "/paused.png")
 	g.state = Sim.State.WON

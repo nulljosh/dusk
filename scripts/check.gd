@@ -50,7 +50,7 @@ func fresh() -> Sim:
 	return g
 
 
-## Parts share nothing, so CI runs them side by side: rules, replay, mage, knight, witch, ranger, marsh. No part means all of them.
+## Parts share nothing, so CI runs them side by side: rules, replay, mage, knight, witch, ranger, monk, marsh, orchard. No part means all of them.
 func run(part := "") -> int:
 	var all := part == ""
 	if all or part == "rules":
@@ -62,7 +62,7 @@ func run(part := "") -> int:
 		var one := play(9, true, 0, 180)
 		var two := play(9, true, 0, 180)
 		want(one.t == two.t and one.kills == two.kills and one.level == two.level and one.pos == two.pos, "same seed, same run")
-	for n in 4:
+	for n in Rules.HEROES.size():
 		var hero: String = Rules.HEROES[n].name
 		if all or part == hero.to_lower():
 			var good := 0
@@ -70,12 +70,15 @@ func run(part := "") -> int:
 				var g := play(n + 1 + s * 10, true, n)
 				good += int(g.level > 20 and g.t > 300)
 			want(good >= 2, "%s: the bot gets past five minutes in two runs of three" % hero)
-	if all or part == "marsh":
+	for f in [1, 2]:
+		var where: String = Rules.FIELDS[f].name
+		if not all and "The " + part.capitalize() != where:
+			continue
 		var good := 0
 		for s in 3:
-			var g := play(7 + s, true, s, 900.0, 1)
+			var g := play(7 + s, true, s, 900.0, f)
 			good += int(g.level > 20 and g.t > 300)
-		want(good >= 2, "the Marsh: the bot gets past five minutes in two runs of three")
+		want(good >= 2, where + ": the bot gets past five minutes in two runs of three")
 	print("CHECK DONE ", bad, " failed")
 	return bad
 
@@ -165,6 +168,46 @@ func _rules() -> void:
 			g._boss(DT)
 		want(g.boss.kind.id == "ferryman" and (g.embers.size() > 20 if p == "spiral" else g.pos.x > 80), "the Ferryman does the %s" % p)
 
+	for still in [true, false]:
+		g = fresh()
+		g.field = 2
+		g.t = Sim.RUN_LENGTH
+		g.step(DT)
+		g.enemies.assign([g.boss])
+		g.boss.pos = Vector2(400, 0)
+		g.plan = "roots"
+		g.plan_t = 0.0
+		var before := g.hp
+		var came := 0
+		for n in 60 * 4:
+			if not still:  # step off every crack
+				var off := Vector2.ZERO
+				for r in g.roots:
+					if r.wait > 0 and r.pos.distance_to(g.pos) < 70:
+						off += (g.pos - r.pos).normalized() if g.pos != r.pos else Vector2.LEFT
+				g.pos += off.normalized() * g.walk * DT
+			came = maxi(came, g.roots.size())
+			g._boss(DT)
+			g.plan = ""
+			g.rest = 9.0
+		want(g.boss.kind.id == "oldtree" and came > 1, "the Old Tree sends up roots")
+		want(g.hp < before if still else g.hp > before - 40, "roots hurt if you stand there" if still else "and can be stepped around")
+
+	g = fresh()
+	g.field = 2
+	var full := g.add("bushel")
+	full.hp = 0
+	g._reap()
+	want(g.enemies.size() == 2 and g.enemies[0].kind.id == "windfall", "a bushel spills two windfalls")
+
+	g = fresh()
+	g.levels = {bell = 6, buckle = 5}
+	var near := g.add("brute")
+	near.pos = Vector2(150, 0)
+	for n in 40:
+		g._bell(DT)
+	want(near.daze > 0 and g.guard < 0.7, "Curfew leaves them dazed, and buckles soften a hit")
+
 	g = fresh()
 	g.t = Sim.RUN_LENGTH
 	g.step(DT)
@@ -201,7 +244,7 @@ func _rules() -> void:
 			break
 	want(over and g.t < 60, "the lesson can be finished inside a minute (%s)" % Rules.stamp(g.t))
 
-	for i in ["bolt", "blades", "aura", "nova", "boomerang", "flare"]:
+	for i in ["bolt", "blades", "aura", "nova", "boomerang", "flare", "bell"]:
 		g = fresh()
 		g.levels = {i: 1}
 		var e := g.add("brute")

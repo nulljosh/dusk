@@ -74,6 +74,8 @@ SOUNDS = {
     "dead": notes([D, C / 2, A / 2, F / 2, D / 2], .13, .42, shape="tri", vol=.42),
     "won": mix((0, notes([D, F, A, D * 2, F * 2, A * 2, D * 4], .11, .9, shape="tri", vol=.26)), (.77, tone(1.6, D, shape="tri", curve=1.5, vol=.3)), (.77, tone(1.6, A, shape="tri", curve=1.5, vol=.22))),
     "burst": mix((0, noise(.3, 3600, 260, vol=.34)), (0, tone(.24, 210, 60, "tri", vol=.34))),
+    "toll": mix((0, tone(1.1, D, shape="sine", curve=2.6, vol=.4)), (0, tone(.7, D * 2.76, shape="sine", curve=4, vol=.18)), (0, tone(.4, D * 5.4, shape="sine", curve=5, vol=.1))),
+    "root": mix((0, noise(.26, 1500, 200, vol=.4)), (0, tone(.2, 90, 150, "square", vol=.22))),
     "click": tone(.04, A * 2, shape="tri", vol=.25),
 }
 

@@ -183,6 +183,26 @@ SPRITES["witch"] = hero("""
     ...kvvVVVVvvk...
 """)
 
+SPRITES["monk"] = hero("""
+    ......kkkkk.....
+    ....kkpppppkk...
+    ...kpppcpppppk..
+    ...kppcppppppk..
+    ..khpppppppppk..
+    ..khhppppppphk..
+    .khhhppppppphk..
+    .khhppkppkpphk..
+    .khhppkppkpppk..
+    ..khtppppppppk..
+    ..kkhhhtthhhk...
+    ...khthhhhhhk...
+    ..kHHkhhhhkHHk..
+    .kHHtHkkkkyHHHk.
+    .kpkHtHHkyyakpk.
+    ..kkHHtkyyyaok..
+    ...khHHkkkkkkk..
+""")
+
 # --- Enemies: dark outline, one loud colour each, glowing eyes. ---
 
 SPRITES["bat"] = [text(r, True) for r in ("""
@@ -554,6 +574,169 @@ def ferryman(step):
 
 
 SPRITES["ferryman"] = [ferryman(0), ferryman(1)]
+
+# The Orchard: fruit that fell and got up again.
+SPRITES["windfall"] = walker("""
+    ......kH
+    .kkk..kH
+    kGGgkkkk
+    .kgkrrkk
+    .kkrrrrr
+    .krorrrr
+    krorrrrr
+    krrrkkrr
+    krrrkykr
+    krrrrkkr
+    kwrrrrrr
+    kwwrrkck
+    .kwwrrkk
+    ..kkwwww
+""", [["....khkkhk......", "....kkkkhk......", "......kkkk......"], ["................", "......khkkhk....", "......khkkkk...."]])
+for g in SPRITES["windfall"]:  # one leaf, not two
+    for x in range(8, 16):
+        for y in range(0, 5):
+            if g.px.get((x, y)) in ("G", "g") or (x > 10 and y < 3 and g.px.get((x, y)) == "k"):
+                g.px.pop((x, y))
+SPRITES["wasp"] = [text(r) for r in ("""
+    ....kkk.kkk.....
+    ...kiTTkiTTk....
+    ...kTTTkTTSk....
+    ....kTTkTSk.....
+    .....kkkkkkkk...
+    ..kkkokkokoook..
+    .kokkokkokokkok.
+    kkokkokkokokyok.
+    .kokkokkokoook..
+    ..kkkokkokkkk...
+    .....kkkk.k.k...
+""", """
+    ................
+    ................
+    ................
+    .....kkkkkkkk...
+    ..kkkokkokoook..
+    .kokkokkokokkok.
+    kkokkokkokokyok.
+    .kokkkkkkkoook..
+    ..kkkiTkiTkkk...
+    ...kiTTkTTSk....
+    ....kkk.kkk.....
+""")]
+SPRITES["bushel"] = walker("""
+    ....kkkkkk
+    ..kkrrkorr
+    .krorrkrrr
+    .krrrwkrrw
+    kkkkkkkkkk
+    kttttttttt
+    kHHHHHHHHH
+    kkkkkkkkkk
+    .kHthHthHt
+    .khkkkhtHh
+    .kHkykHhtH
+    .kthkkthHt
+    .khHthHhkk
+    ..kHthHkcy
+    ..khHhhHkk
+    ..kkkkkkkk
+""", [["....khhhkk..khhk....", "....kkkkk...khhk....", "............kkkk...."], ["....................", "....khhkk..khhhk....", "....khhk...kkkkk...."]])
+
+
+def rootling(step):
+    """A stump that pulled itself up. Rings on top, moss light in the eyes."""
+    g = Grid(30, 27)
+    for i, (x, w) in enumerate(((1, 6), (8, 5), (16, 5), (23, 6))):  # roots for legs
+        up = 2 if i % 2 == step else 0
+        g.poly([(x + 1, 19), (x + w - 1, 19), (x + w, 26 - up), (x, 26 - up)], "h" if i > 1 else "H")
+    g.poly([(5, 5), (25, 5), (27, 21), (3, 21)], lambda x, y: "t" if x < 8 - y // 9 else "h" if x > 20 else "h" if (x * 5 + y // 6) % 9 == 0 else "H")
+    g.blob(15, 5, 10, 4, "Httpp")
+    g.blob(15, 5, 5.5, 2, "HH")
+    g.blob(15, 5, 3.4, 1.1, "pp")
+    for x in (8, 18):
+        g.stamp(["kkkkk", "kMMck", ".kkk."] if x < 15 else ["kkkkk", "kcMMk", ".kkk."], x - 1, 11)
+    g.stamp(["k.k..k..k.k", "kkkkkkkkkkk", ".kMkMMkMkk.", "..kkkkkkk.."], 9, 16)
+    g.stamp([".GG.", "GMGg", ".gg.", "..k."], 23, 0 + step)
+    return framed(g)
+
+
+SPRITES["rootling"] = [rootling(0), rootling(1)]
+
+
+def queen(step):
+    """The Wasp Queen: striped, crowned, always beating the air. Drops a chest."""
+    g = Grid(46, 40)
+    lift = 0 if step else 5
+    for sx in (-1, 1):  # two pairs of wings
+        g.blob(23 + sx * 13, 13 + lift, 9.5, 7 if step else 4.5, "STTii")
+        g.blob(23 + sx * 11, 21 + lift // 2, 7, 4, "SSTT")
+    g.blob(23, 27, 8.5, 11.5, "Hrooa")
+    for y in range(16, 40):
+        if (y // 3) % 2:
+            for x in range(14, 33):
+                if (x, y) in g.px and g.px[x, y] in "Hrooa":
+                    g.set(x, y, "n")
+    g.poly([(21.5, 37), (24.5, 37), (23, 40)], "c")
+    g.blob(23, 13, 8.5, 6.5, "Hrooa")
+    for sx in (-1, 1):
+        g.poly([(23 + sx * 6, 10), (23 + sx * 2, 13), (23 + sx * 3, 16), (23 + sx * 7, 15)], "k")
+        g.set(23 + sx * 4 - (sx < 0), 14, "M"), g.set(23 + sx * 5 - (sx < 0), 14, "c")
+    g.stamp(["k.kk.k", ".k..k."], 20, 17)
+    g.stamp(["l...l...l", "lV.lll.lV", "lllclclll", "VllVllVlV"], 19, 3 + step)
+    return framed(g)
+
+
+SPRITES["queen"] = [queen(0), queen(1)]
+
+
+def oldtree(step):
+    """The Old Tree: a split trunk for a face, fruit it never let go of, roots that walk."""
+    g = Grid(70, 62)
+    for i, (x, w) in enumerate(((10, 11), (22, 8), (39, 8), (49, 11))):  # roots
+        up = 2 if i % 2 == step else 0
+        lean = -5 if i == 0 else 5 if i == 3 else 0
+        g.poly([(x + 2, 48), (x + w - 2, 48), (x + w + lean, 61 - up), (x + lean, 61 - up)], lambda a, b, i=i: "h" if i > 1 or (a + b) % 7 == 0 else "H")
+    g.poly([(24, 20), (46, 20), (50, 52), (20, 52)], lambda x, y: "t" if x < 25 - (y - 20) * .12 else "h" if x > 42 + (y - 20) * .08 else "h" if (x * 3 + y // 9) % 8 == 0 else "H")
+    for sx in (-1, 1):  # arms, ending in twigs
+        sway = step if sx > 0 else 1 - step
+        pt = lambda x, y: (35 + sx * x, y)
+        g.poly([pt(12, 27), pt(27, 20 + sway * 2), pt(28, 23 + sway * 2), pt(13, 34)], "H" if sx < 0 else "h")
+        for a, b in ((33, 14), (34, 21), (32, 27)):
+            g.poly([pt(25, 20 + sway * 2), pt(a, b + sway * 2), pt(a, b + 2 + sway * 2), pt(25, 23 + sway * 2)], "H" if sx < 0 else "h")
+    for x, y, a, b in ((20, 14, 13, 9), (50, 14, 13, 9), (35, 9, 17, 9), (28, 17, 11, 6), (43, 17, 11, 6)):  # leaves
+        g.blob(x, y + (step if x != 35 else 0), a, b, "mmggG")
+    for x, y in ((12, 15), (22, 9), (31, 15), (40, 6), (47, 16), (56, 12), (36, 20)):  # fruit
+        g.stamp([".k.", "ror", "rrw", ".w."], x, y + (step if x != 40 else 0))
+    for sx in (-1, 1):  # eyes: hollows with embers in them
+        x = 35 + sx * 7
+        g.poly([(x - 4, 28 - sx * 0), (x + 4, 28), (x + 3.5, 35), (x - 3.5, 35)], "k")
+        g.poly([(x - 2, 30), (x + 2, 30), (x + 2, 33), (x - 2, 33)], lambda a, b: "c" if b < 31 else "o")
+    g.poly([(25, 26), (33, 29), (33, 31), (25, 28)], "h")
+    g.poly([(45, 26), (37, 29), (37, 31), (45, 28)], "h")
+    g.poly([(26, 39), (44, 39), (41, 48), (29, 48)], "k")  # the split
+    for x in range(27, 43):
+        for y in range(41, 47):
+            if (x * 3 + y * 5) % 7 < 3 and g.px.get((x, y)) == "k":
+                g.set(x, y, "o" if y < 44 else "r")
+    for x in (28, 33, 38):
+        g.poly([(x, 39), (x + 3, 39), (x + 1.5, 43)], "t")
+        g.poly([(x + 1, 48), (x + 4, 48), (x + 2.5, 44)], "H")
+    return framed(g)
+
+
+SPRITES["oldtree"] = [oldtree(0), oldtree(1)]
+
+
+def root(stage):
+    """What comes up when the Old Tree reaches for you: a tip, then the whole claw."""
+    g = Grid(24, 26)
+    tall = (8, 24, 15)[stage]
+    for x, h, lean in ((5, .7, -2), (12, 1, 1), (18, .75, 3)):
+        top = 25 - tall * h
+        g.poly([(x - 2.5, 26), (x + 2.5, 26), (x + lean + .8, top), (x + lean - .2, top)], lambda a, b, x=x: "t" if a < x else "H" if (a + b) % 5 else "h")
+    return framed(g)
+
+
+SPRITES["root"] = [root(0), root(1), root(2)]
 
 # --- Pickups ---
 
@@ -1040,6 +1223,34 @@ SPRITES["icon_wick"] = [text("""
     .kaayyyaaok.
     ..kkkkkkkk..
 """)]
+SPRITES["icon_bell"] = [text("""
+    .....kk.....
+    ....kyyk....
+    ....kkkk....
+    ...kycaak...
+    ..kycyaaok..
+    ..kycyaaok..
+    ..kycyaaok..
+    .kycyyaaaok.
+    .kyyyyaaook.
+    kkkkkkkkkkkk
+    ....khhk....
+    .....kk.....
+""")]
+SPRITES["icon_buckle"] = [text("""
+    ............
+    .kkkkkkkkkk.
+    .kcTTTTTTSk.
+    .kTSkkkkSSk.
+    kkTkhHHhkSkk
+    HkTkTTTTTTkH
+    HkTkSSSSSSkH
+    kkTkhHHhkSkk
+    .kTSkkkkSSk.
+    .kTSSSSSSsk.
+    .kkkkkkkkkk.
+    ............
+""")]
 SPRITES["icon_heart"] = SPRITES["heart"]
 SPRITES["icon_magnet"] = SPRITES["magnet"]
 SPRITES["coin"] = [text("""
@@ -1056,6 +1267,11 @@ SPRITES["coin"] = [text("""
 # --- Ground. Pixels are steps on a ramp, 0 dark to 4 light, 5 and 6 accents, 7 ink. The game recolours them through the night. ---
 
 GROUND = {
+    "leaves": ["..5...4.", ".55.4.44", "..5..4..", "4..5....", "44...55."],
+    "leaves2": [".4..5..", "44.55.4", ".4..5..", "...4..."],
+    "crate": [".777777777.", "74444444447", "73373337337", "74444444447", "73373337337", "72222222227", ".111111111."],
+    "ladder": ["7..........7", "777777777777", "7..........7", "7..........7", "777777777777", "7..........7", "1..........1"],
+    "sapling": ["..444..", ".45544.", "4454443", ".34433.", "...7...", "...7...", "..111.."],
     "tuft": ["3..4.3.", ".3.4.3.", ".33433.", "..333.."],
     "tuft2": ["..4...", "3.4.3.", ".3433."],
     "flower": [".5...", "565..", ".5.5.", ".3565", ".3.5.", "..33."],
@@ -1295,6 +1511,48 @@ def marsh(w=520, h=300):
             for y in range(6):
                 for a in (0, 1):
                     g.set(x + int(((i % 5) - 2) * 2) + a, base - tall - y + 2, "h" if y else "k")
+    return g
+
+
+def orchard(w=520, h=300):
+    """The Orchard under a harvest moon: rows of round trees, a ladder, and one tree that is looking at you."""
+    g = Grid(w, h)
+    horizon = int(h * .62)
+    sky(g, horizon - 4, w // 2, 54, "orwwvvvnnnnk", "aayyyc")
+    r = 5
+    for _ in range(70):
+        r = r * 16807 % 2147483647
+        x, y = r % w, r // w % int(h * .5)
+        if g.px[x, y] in "nk":
+            g.set(x, y, "l" if r % 3 else "c")
+    hill(g, horizon - 4, 6, .017, 2.2, "w", "r")
+
+    def fruit_tree(x, y, k, leaf, trunk, fruit):
+        g.poly([(x - 2 * k, y), (x + 2 * k, y), (x + 1.4 * k, y - 12 * k), (x - 1.4 * k, y - 12 * k)], trunk)
+        for dx, dy, a, b in ((-6, -15, 7, 5.5), (6, -15, 7, 5.5), (0, -19, 9, 6.5)):
+            g.blob(x + dx * k, y + dy * k, a * k, b * k, leaf)
+        for i in range(int(7 * k)):
+            a, b = x + int(((i * 37) % 21 - 10) * k), y - int((12 + (i * 23) % 11) * k)
+            if g.px.get((a, b)) in tuple(leaf):
+                g.set(a, b, fruit), g.set(a + 1, b, fruit), g.set(a, b + 1, fruit), g.set(a + 1, b + 1, fruit)
+
+    for row, (base, k, leaf, trunk, fruit, gap) in enumerate(((horizon + 10, .9, "vv", "v", "w", 34), (horizon + 32, 1.5, "nnv", "n", "r", 62), (horizon + 66, 2.5, "kkn", "k", "o", 112))):
+        hill(g, base - 4, 3, .012, row * 1.3, "vnk"[row])
+        for i in range(-1, w // gap + 2):
+            x = i * gap + (gap // 2 if row % 2 else 0)
+            if row < 2 or abs(x - w // 2) > 90:
+                fruit_tree(x, base + (i % 2) * 2, k, leaf, trunk, fruit)
+    boss = SPRITES["oldtree"][0]  # far off, a shape with its eyes lit
+    dark = Grid(boss.w, boss.h)
+    dark.px = {p: "k" if c not in "co" or p[1] < 28 else c for p, c in boss.px.items()}
+    put(g, dark, w // 2 + 74, horizon + 44)
+    for y in range(horizon + 8, h - 26):  # a ladder against the near tree
+        for x in (int(w * .245), int(w * .245) + 10):
+            g.set(x + (h - y) // 7, y, "k")
+        if y % 6 == 0:
+            for a in range(11):
+                g.set(int(w * .245) + a + (h - y) // 7, y, "k")
+    hill(g, h - 30, 4, .021, .7, "k")
     return g
 
 
@@ -1559,6 +1817,8 @@ def main():
     png(ROOT / "art/title.png", art.w, art.h, look(art))
     wet = marsh()
     png(ROOT / "art/title_marsh.png", wet.w, wet.h, look(wet))
+    late = orchard()
+    png(ROOT / "art/title_orchard.png", late.w, late.h, look(late))
     (ROOT / "icon.svg").write_text(svg(ico, 1024, 832, 186))
 
     out = ["class_name Atlas", "## Written by tools/art.py. Do not edit.", "", f"const FLASH := {h}", "const SPRITES := {"]
@@ -1582,6 +1842,21 @@ def main():
         png(d / "sheet.png", 256, h, lambda x, y: (*RGB[px[x, y]], 255) if (x, y) in px else bg, 5)
         png(d / "title.png", art.w, art.h, look(art), 2)
         png(d / "marsh.png", wet.w, wet.h, look(wet), 2)
+        png(d / "orchard.png", late.w, late.h, look(late), 2)
+        new = Grid(250, 150)
+        x = 14
+        for n in ("monk", "windfall", "wasp", "bushel", "rootling"):
+            for f in SPRITES[n]:
+                put(new, f, x + f.w // 2, 34)
+                x += f.w + 3
+        for i, n in enumerate(("icon_bell", "icon_buckle")):
+            put(new, SPRITES[n][0], 12 + i * 16, 56)
+        for i in range(3):
+            put(new, SPRITES["root"][i], 60 + i * 28, 66)
+        put(new, SPRITES["queen"][0], 170, 80), put(new, SPRITES["queen"][1], 222, 80)
+        put(new, SPRITES["oldtree"][0], 45, 146), put(new, SPRITES["oldtree"][1], 122, 146)
+        put(new, SPRITES["warden"][0], 200, 146)
+        png(d / "new.png", new.w, new.h, look(new, bg), 6)
         png(d / "word.png", word.w, word.h, look(word, bg), 8)
         png(d / "icon.png", 64, 64, look(ico), 10)
         png(d / "font.png", fx, 6, lambda x, y: (255, 255, 255, 255) if (x, y) in fpx else bg, 4)

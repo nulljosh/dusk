@@ -19,11 +19,20 @@ const MARSH := [
 	{at = 580.0, lamp = 1.0, actors = "d0dcf4", ramp = ["161f3a", "1d2b47", "263854", "314763", "4f6b8c", "b598ee", "dcfcf4", "0d1326"]},
 	{at = 600.0, lamp = 0.9, actors = "d4fbff", ramp = ["0e2836", "143644", "1c4552", "285664", "45a0b0", "74e4e0", "dcfcf4", "081620"]},
 ]
+## The Orchard: gold leaves at sundown, green dark under the trees, then the Old Tree's ember light.
+const ORCHARD := [
+	{at = 0.0, lamp = 0.25, actors = "fff0d4", ramp = ["4a2c2c", "5e3a30", "704833", "825838", "a87a48", "d9476a", "ffdc7c", "2a1620"]},
+	{at = 100.0, lamp = 0.5, actors = "f4e4d0", ramp = ["35282f", "443433", "534239", "63513f", "867250", "f4805c", "ffb056", "1f1420"]},
+	{at = 230.0, lamp = 0.8, actors = "dce8dc", ramp = ["1c2a30", "253639", "304441", "3c5349", "5c7a5c", "d9476a", "ffb056", "11181f"]},
+	{at = 420.0, lamp = 1.0, actors = "cce0dc", ramp = ["14222a", "1b2d33", "24393b", "2f4843", "4a6b56", "f4805c", "cdf28e", "0c1419"]},
+	{at = 580.0, lamp = 1.0, actors = "dcd4ec", ramp = ["221c34", "2d2540", "3a304a", "483c55", "6a5873", "f4805c", "ffdc7c", "140f22"]},
+	{at = 600.0, lamp = 0.9, actors = "ffe4cc", ramp = ["34181e", "452226", "572d2c", "693a33", "9c5a48", "f4805c", "ffdc7c", "1e0d14"]},
+]
 const DAWN := {at = 0.0, lamp = 0.0, actors = "fff4ea", ramp = ["7b5876", "91677f", "a87888", "c08c92", "eab39c", "ffdc7c", "fff4d6", "4a3358"]}
 
 
 static func at(t: float, field := 0) -> Dictionary:
-	var keys: Array = MARSH if field == 1 else KEYS
+	var keys: Array = [KEYS, MARSH, ORCHARD][field]
 	for i in range(1, keys.size()):
 		if t < keys[i].at:
 			var a: Dictionary = keys[i - 1]
