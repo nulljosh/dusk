@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="theme-color" content="#1a1030">
+<title>Play Dusk</title><link rel="icon" href="/icon.svg"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="canonical" href="https://dusk.jaybulb.com/play/">
+<style>@font-face{font-family:Dusk;src:url(/dusk.woff2)}html,body{margin:0;height:100%;overflow:hidden;background:#1a1030;touch-action:none;overscroll-behavior:none;-webkit-user-select:none;user-select:none}body{position:fixed;inset:0}canvas{position:absolute;top:0;left:0;display:block;outline:0;image-rendering:pixelated}
+#wait{position:fixed;inset:0;display:flex;flex-direction:column;gap:24px;align-items:center;justify-content:center;color:#fff4d6;font:24px/32px Dusk,monospace;text-transform:uppercase;text-align:center;padding:24px;-webkit-font-smoothing:none}#wait img{width:min(368px,70vw);image-rendering:pixelated}#bar{width:240px;height:12px;background:#4f3a86}#bar i{display:block;height:100%;width:0;background:#ffdc7c}</style>
+$GODOT_HEAD_INCLUDE</head>
+<body><canvas id="canvas">Dusk needs a browser with WebGL 2.</canvas>
+<div id="wait"><img src="/img/wordmark.png" alt="Dusk"><div id="bar"><i></i></div><span id="say">The sun is going down</span></div>
+<script>
+// The engine is over the size one file may be on our host, so it travels gzipped and is unpacked here.
+const get=window.fetch;
+window.fetch=async(u,o)=>{const url=String(u.url||u);if(!url.split("?")[0].endsWith(".wasm"))return get(u,o);
+const r=await get(url+".bin",o);return r.ok?new Response(r.body.pipeThrough(new DecompressionStream("gzip")),{headers:{"Content-Type":"application/wasm"}}):r};
+</script>
+<script src="$GODOT_URL"></script>
+<script>
+const wait=document.getElementById("wait"),fill=document.querySelector("#bar i"),fail=e=>{document.getElementById("say").textContent="Dusk could not start here. Try a newer browser.";console.error(e)};
+const missing=Engine.getMissingFeatures({threads:$GODOT_THREADS_ENABLED});
+if(missing.length||!window.DecompressionStream)fail(missing);
+else new Engine($GODOT_CONFIG).startGame({onProgress:(a,b)=>{if(b)fill.style.width=Math.min(100,a/b*100)+"%"}}).then(()=>wait.remove(),fail);
+</script></body></html>

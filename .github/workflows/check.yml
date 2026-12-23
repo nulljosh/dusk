@@ -1,10 +1,47 @@
 name: check
-on: [push, pull_request]
+on:
+  push: { branches: [main] }
+  pull_request:
+concurrency: { group: "check-${{ github.ref }}", cancel-in-progress: true }
 permissions: { contents: read }
 jobs:
   check:
-    runs-on: macos-15
-    timeout-minutes: 10
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix: { part: [rules, replay, mage, knight, witch, ranger, marsh] }
     steps:
       - uses: actions/checkout@v4
-      - run: swiftc -O *.swift -o dusk-check && ./dusk-check --check
+      - run: sh tools/godot_ci.sh 2>&1 | tee import.log; if grep -E "SCRIPT ERROR|Parse Error" import.log; then exit 1; fi
+      - name: Art on disk matches the script that draws it
+        run: python3 tools/art.py && git diff --exit-code -- scripts/atlas.gd icon.svg
+      - name: Play it with no window
+        run: |
+          ./godot-bin --headless --path . -- --check ${{ matrix.part }} 2>&1 | tee check.log
+          if grep -E "^FAIL|SCRIPT ERROR" check.log; then exit 1; fi
+          grep -q "CHECK DONE 0 failed" check.log
+  shots:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tools, tried again if the mirror hangs
+        timeout-minutes: 5
+        run: |
+          for try in 1 2 3; do
+            sudo timeout 90 sh -c "apt-get update -qq && apt-get install -y -qq xvfb libgl1-mesa-dri >/dev/null" && exit 0
+          done
+          exit 1
+      - run: sh tools/godot_ci.sh
+      - name: Draw every screen
+        run: |
+          xvfb-run -s "-screen 0 1280x800x24" ./godot-bin --path . --audio-driver Dummy --fixed-fps 60 -- --shots "$PWD/build/shots" 2>&1 | tee shots.log
+          if grep -E "SCRIPT ERROR|SHADER ERROR" shots.log; then exit 1; fi
+          grep -q "SHOTS DONE" shots.log
+          xvfb-run -s "-screen 0 1280x1500x24" ./godot-bin --path . --resolution 660x1428 --audio-driver Dummy --fixed-fps 60 -- --shots "$PWD/build/shots/phone" 2>&1 | tee phone.log
+          if grep -E "SCRIPT ERROR|SHADER ERROR" phone.log; then exit 1; fi
+          grep -q "SHOTS DONE" phone.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: shots, path: build/shots }
