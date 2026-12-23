@@ -12,13 +12,13 @@ jobs:
         run: python3 tools/art.py && git diff --exit-code -- scripts/atlas.gd icon.svg
       - name: Play it with no window, one process a part
         run: |
-          for part in rules replay mage knight witch; do
+          for part in rules replay mage knight witch ranger marsh; do
             ./godot-bin --headless --path . -- --check $part > check-$part.log 2>&1 &
           done
           wait
           cat check-*.log
           if grep -hE "^FAIL|SCRIPT ERROR" check-*.log; then exit 1; fi
-          test "$(grep -h "CHECK DONE 0 failed" check-*.log | wc -l)" -eq 5
+          test "$(grep -h "CHECK DONE 0 failed" check-*.log | wc -l)" -eq 7
   shots:
     runs-on: ubuntu-24.04
     timeout-minutes: 8

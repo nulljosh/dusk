@@ -12,9 +12,10 @@ func want(ok: bool, what: String) -> void:
 	print("PASS " if ok else "FAIL ", what)
 
 
-func play(run_seed: int, move: bool, hero := 0, until := 900.0) -> Sim:
+func play(run_seed: int, move: bool, hero := 0, until := 900.0, field := 0) -> Sim:
 	var g := Sim.new()
 	g.quiet = true
+	g.field = field
 	g.hero = hero
 	g.start(run_seed)
 	var bounds := true
@@ -49,7 +50,7 @@ func fresh() -> Sim:
 	return g
 
 
-## Parts share nothing, so CI runs them side by side: rules, replay, mage, knight, witch. No part means all of them.
+## Parts share nothing, so CI runs them side by side: rules, replay, mage, knight, witch, ranger, marsh. No part means all of them.
 func run(part := "") -> int:
 	var all := part == ""
 	if all or part == "rules":
@@ -61,11 +62,14 @@ func run(part := "") -> int:
 		var one := play(9, true, 0, 180)
 		var two := play(9, true, 0, 180)
 		want(one.t == two.t and one.kills == two.kills and one.level == two.level and one.pos == two.pos, "same seed, same run")
-	for n in 3:
+	for n in 4:
 		var hero: String = Rules.HEROES[n].name
 		if all or part == hero.to_lower():
 			var g := play(n + 1, true, n)
 			want(g.level > 20 and g.t > 300, "%s: the bot gets past five minutes" % hero)
+	if all or part == "marsh":
+		var g := play(7, true, 3, 900.0, 1)
+		want(g.level > 20 and g.t > 300, "the Marsh: the bot gets past five minutes")
 	print("CHECK DONE ", bad, " failed")
 	return bad
 
@@ -78,6 +82,7 @@ func _rules() -> void:
 	g.hp = -1
 	g.step(DT)
 	want(g.state == Sim.State.WON, "killing the Warden wins")
+	want(g.enemies.is_empty(), "dawn clears the field")
 
 	for p in ["charge", "ring", "call"]:
 		g = fresh()
@@ -116,12 +121,52 @@ func _rules() -> void:
 	want(g.pending > 0, "the chest gives a level")
 
 	g = fresh()
-	for i in ["bolt", "blades", "aura", "nova"]:
+	g = fresh()
+	g.add("mudling").hp = 0
+	g._reap()
+	want(g.enemies.size() == 2 and g.enemies[0].kind.id == "mudlet", "a mudling splits in two")
+
+	g = fresh()
+	g.levels = {boomerang = 1}
+	g.add("brute").pos = Vector2(200, 0)
+	g._boomerangs(DT)
+	var out := 0.0
+	for n in 200:
+		g._move_shots(DT)
+		if not g.shots.is_empty():
+			out = maxf(out, g.shots[0].pos.x)
+	want(out > 90 and g.shots.is_empty(), "a boomerang goes out and comes back")
+
+	for p in ["spiral", "drag"]:
+		g = fresh()
+		g.field = 1
+		g.t = Sim.RUN_LENGTH
+		g.step(DT)
+		g.boss.pos = Vector2(300, 0)
+		g.plan = p
+		g.plan_t = 0.0
+		for n in 60:
+			g._boss(DT)
+		want(g.boss.kind.id == "ferryman" and (g.embers.size() > 20 if p == "spiral" else g.pos.x > 80), "the Ferryman does the %s" % p)
+
+	g = fresh()
+	g.t = Sim.RUN_LENGTH
+	g.step(DT)
+	g.boss.hp = 0
+	g.step(DT)
+	g.stay()
+	g.step(DT)
+	want(g.state == Sim.State.PLAYING and g.boss == null, "you can stay past dawn")
+	g.t = Sim.RUN_LENGTH + 180
+	g.step(DT)
+	want(g.boss != null, "and the boss comes back")
+
+	for i in ["bolt", "blades", "aura", "nova", "boomerang", "flare"]:
 		g = fresh()
 		g.levels = {i: 1}
 		var e := g.add("brute")
 		e.pos = Vector2(85, 0)
-		for n in 30:
+		for n in 60:
 			g._move_enemies(0.0)
 			g._fire(DT)
 			g._move_shots(DT)

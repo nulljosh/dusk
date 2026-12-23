@@ -2,16 +2,16 @@ class_name Rules
 ## Items, enemies, perks and heroes. Numbers only, no drawing.
 
 const ITEMS := {
-	"bolt": {name = "Bolt", partner = "haste", evolved = "Storm", blurb = "Fires at the closest enemy", color = "f7c948"},
-	"blades": {name = "Blades", partner = "boots", evolved = "Halo", blurb = "Blades circle around you", color = "f4f0e6"},
-	"aura": {name = "Aura", partner = "heart", evolved = "Blight", blurb = "Burns anything near you", color = "6fbf5a"},
-	"nova": {name = "Nova", partner = "might", evolved = "Sunburst", blurb = "Bursts in every direction", color = "d98232"},
+	"bolt": {name = "Bolt", partner = "haste", evolved = "Storm", blurb = "Fires at the closest enemy", grown = "Five at once, straight through", color = "f7c948"},
+	"blades": {name = "Blades", partner = "boots", evolved = "Halo", blurb = "Blades circle around you", grown = "Ten blades, further out", color = "f4f0e6"},
+	"aura": {name = "Aura", partner = "heart", evolved = "Blight", blurb = "Burns anything near you", grown = "Twice as wide, and kills heal you", color = "6fbf5a"},
+	"nova": {name = "Nova", partner = "might", evolved = "Sunburst", blurb = "Bursts in every direction", grown = "Thirty sparks that pass through", color = "d98232"},
 	"might": {name = "Might", partner = "", evolved = "", blurb = "+15% damage", color = "6f9bff"},
 	"haste": {name = "Haste", partner = "", evolved = "", blurb = "Weapons fire 8% faster", color = "6f9bff"},
 	"boots": {name = "Boots", partner = "", evolved = "", blurb = "Move 8% faster", color = "6f9bff"},
 	"heart": {name = "Heart", partner = "", evolved = "", blurb = "+20 health, slow healing", color = "6f9bff"},
-	"boomerang": {name = "Boomerang", partner = "magnet", evolved = "Comet", blurb = "Flies out and comes back, cutting both ways", color = "ffb056"},
-	"flare": {name = "Flare", partner = "wick", evolved = "Wildfire", blurb = "Lands on the crowd and bursts", color = "f4805c"},
+	"boomerang": {name = "Boomerang", partner = "magnet", evolved = "Comet", blurb = "Flies out and comes back, cutting both ways", grown = "Six at once, all the way round", color = "ffb056"},
+	"flare": {name = "Flare", partner = "wick", evolved = "Wildfire", blurb = "Lands on the crowd and bursts", grown = "Five bursts, far wider", color = "f4805c"},
 	"wick": {name = "Wick", partner = "", evolved = "", blurb = "Aura and bursts reach 10% further", color = "6f9bff"},
 	"magnet": {name = "Magnet", partner = "", evolved = "", blurb = "Pick up gems from further", color = "6f9bff"},
 }
@@ -28,6 +28,12 @@ const FIELDS := [
 	{name = "The Field", cast = ["bat", "ghoul", "bones", "brute"], flock = "bat", elite = "elite", boss = "warden", boss_name = "The Warden", help = "bones", plans = ["charge", "ring", "call"]},
 	{name = "The Marsh", cast = ["croaker", "wisp", "mudling", "snag"], flock = "wisp", elite = "toad", boss = "ferryman", boss_name = "The Ferryman", help = "croaker", plans = ["charge", "spiral", "drag", "call"]},
 ]
+
+## In the order you are likely to meet them.
+const NAMES := {
+	"bat": "Bat", "ghoul": "Ghoul", "bones": "Bones", "brute": "Brute", "elite": "Lantern Jack", "warden": "The Warden", "croaker": "Croaker",
+	"wisp": "Wisp", "mudling": "Mudling", "mudlet": "Mudlet", "snag": "Snag", "toad": "Toad King", "ferryman": "The Ferryman",
+}
 
 ## Bought with coins between runs and kept for good.
 const PERKS := {

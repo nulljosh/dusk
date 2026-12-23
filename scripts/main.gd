@@ -7,13 +7,16 @@ const SHEET := preload("res://art/sprites.png")
 const PROPS := preload("res://art/props.png")
 const LETTERS := preload("res://art/font.png")
 const TITLE := preload("res://art/title.png")
+const TITLE_MARSH := preload("res://art/title_marsh.png")
 const WORDMARK := preload("res://art/wordmark.png")
 const SAVE := "user://save.cfg"
 const SETTINGS := {music = "Music", sound = "Sounds", shake = "Screen shake", full = "Full screen"}
 const DEFAULTS := {music = 4, sound = 4, shake = 1}
-const HERO_ART := ["mage", "knight", "witch"]
-const PROP_ODDS := ["tuft", "tuft", "tuft", "tuft2", "tuft2", "tuft2", "flower", "flower", "flower2", "pebble", "pebble", "pebble", "shroom", "stone", "stone", "grave", "cross", "stump", "bone", "slab", "slab", "fence"]
-const SHADOW := {bat = "shadow_s", ghoul = "shadow_s", bones = "shadow_s", brute = "shadow_m", elite = "shadow_l", warden = "shadow_xl"}
+const HERO_ART := ["mage", "knight", "witch", "ranger"]
+const PROP_ODDS := [["tuft", "tuft", "tuft", "tuft2", "tuft2", "tuft2", "flower", "flower", "flower2", "pebble", "pebble", "pebble", "shroom", "stone", "stone", "grave", "cross", "stump", "bone", "slab", "slab", "fence"],
+	["reeds", "reeds", "reeds", "reeds", "tuft", "tuft2", "lily", "lily", "lilyflower", "puddle", "puddle", "puddle", "pebble", "log", "post", "shroom", "bone"]]
+const SHADOW := {bat = "shadow_s", ghoul = "shadow_s", bones = "shadow_s", brute = "shadow_m", elite = "shadow_l", warden = "shadow_xl",
+	croaker = "shadow_s", wisp = "shadow_s", mudling = "shadow_m", mudlet = "shadow_s", snag = "shadow_m", toad = "shadow_l", ferryman = "shadow_xl"}
 
 var sim := Sim.new()
 var save := ConfigFile.new()
@@ -40,6 +43,9 @@ var dawn := 0.0
 var buttons: Array[Dictionary] = []
 var focus := -1  # the button the pad or arrows are on, -1 while the mouse leads
 var settings := false
+var almanac := false
+var paid := 0  # coins already banked this run, when you stay past dawn
+var tally := {}  # what died this run
 var camera_man: Film  # held here, or it is freed at its first await and the film never ends
 
 
@@ -71,7 +77,8 @@ func _ready() -> void:
 	filming = film >= 0 or shots >= 0
 	if not filming:
 		save.load(SAVE)
-		sim.hero = clampi(num("hero"), 0, 2)
+		sim.hero = clampi(num("hero"), 0, 3)
+		sim.field = clampi(num("field"), 0, 1)
 		var k := DisplayServer.screen_get_scale()
 		if k > 1:
 			get_window().size = Vector2i(view * k)
@@ -128,7 +135,13 @@ func advance(dt: float) -> void:
 	if sim.dir != Vector2.ZERO:
 		walked += dt
 	if not filming and (sim.state == Sim.State.DEAD or sim.state == Sim.State.WON):
-		gain = sim.reward()
+		gain = sim.reward() - paid
+		paid += gain
+		for id: String in tally:
+			save.set_value("dusk", "met_" + id, num("met_" + id) + tally[id])
+		tally.clear()
+		if sim.state == Sim.State.WON:
+			save.set_value("dusk", "won_%d" % sim.field, 1)
 		save.set_value("dusk", "best", maxi(num("best"), int(sim.t)))
 		put("coins", num("coins") + gain)
 
@@ -148,7 +161,9 @@ func animate(dt: float) -> void:
 		hit = maxf(0, hit - dt * 4)
 		glare = maxf(0, glare - dt * 2.5)
 	dawn = minf(1, dawn + dt * 0.7) if sim.state == Sim.State.WON else 0.0
-	var now := Night.at(sim.t)
+	# Past dawn the light runs down again to the next boss.
+	var hour := sim.t if sim.dawns == 0 else 600 - clampf((600 + sim.dawns * 180 - sim.t) / 180, 0, 1) * 370
+	var now := Night.at(hour, sim.field)
 	if dawn > 0:
 		now = Night.blend(now, Night.DAWN, dawn)
 	var cam := camera()
@@ -186,7 +201,9 @@ func _react(e: Dictionary) -> void:
 		"die":
 			puff(e.extra, e.pos, 0.09, Vector2.ZERO, Color.WHITE, 0.7)
 			puff("puff", e.pos, 0.3)
-			if e.extra == "elite" or e.extra == "warden":
+			if not filming:
+				tally[e.extra] = tally.get(e.extra, 0) + 1
+			if Rules.KINDS[e.extra].tier > 0:
 				shake = 1.0
 				glare = 0.5
 				for i in 24:
@@ -200,7 +217,12 @@ func _react(e: Dictionary) -> void:
 				shake = 1.0
 			for i in 8:
 				puff("dot", e.pos, 0.35, Vector2.from_angle(i / 8.0 * TAU) * 150, Atlas.PAL.y)
+		"burst":
+			fx.append({what = "ring", pos = e.pos, vel = Vector2.ZERO, life = 0.28, age = 0.0, reach = e.extra})
+			puff("blast", e.pos, 0.24)
 		"pick":
+			if not filming and sim.lv(e.extra) == 6:
+				put("made_" + e.extra, 1)
 			for i in 16:
 				puff("dot", e.pos, 0.5, Vector2.from_angle(i / 16.0 * TAU) * 190, Color(Rules.ITEMS[e.extra].color))
 		"warden":
@@ -268,6 +290,9 @@ func press(key: Key) -> void:
 	elif key == KEY_F:
 		put("full", 1 - num("full"))
 		_apply()
+	elif almanac:
+		almanac = false
+		focus = -1
 	elif settings or sim.state == Sim.State.PAUSED and n >= 0 and n < 4:
 		if key in [KEY_ESCAPE, KEY_O, KEY_SPACE]:
 			settings = false
@@ -282,16 +307,30 @@ func press(key: Key) -> void:
 	elif menu and key == KEY_O:
 		settings = true
 		focus = -1
-	elif menu and n >= 0 and n < 3:
-		sim.hero = n
-		put("hero", n)
-	elif menu and n >= 3 and n < 7:
-		buy(Rules.PERKS.keys()[n - 3])
+	elif menu and n >= 0 and n < 4:
+		if n < 3 or open_marsh():
+			sim.hero = n
+			put("hero", n)
+	elif menu and n >= 4 and n < 8:
+		buy(Rules.PERKS.keys()[n - 4])
+	elif menu and key == KEY_TAB:
+		if open_marsh():
+			put("field", 1 - num("field"))
+			sound.play("click", clock)
+	elif menu and key == KEY_B:
+		almanac = true
+		focus = -1
+	elif sim.state == Sim.State.WON and key == KEY_E:
+		focus = -1
+		sim.stay()
 	elif menu and key in [KEY_SPACE, KEY_ENTER]:
 		for p: String in Rules.PERKS:
 			sim.perks[p] = num("perk_" + p)
 		fx.clear()
+		tally.clear()
+		paid = 0
 		focus = -1
+		sim.field = num("field")
 		sim.start(Time.get_ticks_usec())
 	elif sim.state == Sim.State.LEVEL_UP:
 		if n >= 0 and n < sim.offers.size():
@@ -301,6 +340,11 @@ func press(key: Key) -> void:
 		pause(true)
 	elif sim.state == Sim.State.PAUSED and key in [KEY_P, KEY_ESCAPE, KEY_SPACE]:
 		pause(false)
+
+
+## The Marsh and the Ranger open when the Warden falls.
+func open_marsh() -> bool:
+	return num("won_0") > 0
 
 
 func buy(p: String) -> void:
@@ -344,7 +388,7 @@ func _draw_props() -> void:
 			var h := hash(Vector2i(x, y))
 			if h % 100 < 46:
 				continue
-			var r: Rect2 = Atlas.PROPS[PROP_ODDS[(h >> 8) % PROP_ODDS.size()]]
+			var r: Rect2 = Atlas.PROPS[PROP_ODDS[sim.field][(h >> 8) % PROP_ODDS[sim.field].size()]]
 			var at := (Vector2(x, y) * side + Vector2((h >> 14) % 22, (h >> 19) % 22) * S - cam).round()
 			props.draw_texture_rect_region(PROPS, Rect2(at, r.size * S), r)
 
@@ -391,11 +435,19 @@ func _draw_stage() -> void:
 	for i in sim.blade_count:
 		sprite(stage, "blade", int(clock * 16) + i, sim.blade_pos(i) - cam)
 	for s in sim.shots:
-		var turn := posmod(roundi(s.vel.angle() / (PI / 4)), 8)
+		var turn := int(clock * 14) if s.art == "boomerang" else posmod(roundi(s.vel.angle() / (PI / 4)), 8)
 		sprite(stage, s.art, turn, s.pos - cam)
+	for f in sim.flares:
+		var k := 1 - f.wait / Sim.FUSE
+		circle(f.pos - cam, 30 - 12 * k, 10, Color(Atlas.PAL.y, 0.7))
+		sprite(stage, "flare", 0, f.from.lerp(f.pos, k) - Vector2(0, sin(k * PI) * 90) - cam)
 	for f in fx:
 		var k: float = f.age / f.life
 		match f.what:
+			"ring":
+				circle(f.pos - cam, f.reach * sqrt(k), int(f.reach / 3), Atlas.PAL.y if k < 0.5 else Atlas.PAL.o)
+			"blast":
+				sprite(stage, "blast", int(k * 4), f.pos - cam)
 			"dot":
 				stage.draw_set_transform(Vector2.ZERO)
 				stage.draw_rect(Rect2(((f.pos - cam) / S).round() * S, Vector2(S, S) * (2 if k < 0.5 else 1)), f.colour)
@@ -412,9 +464,22 @@ func _draw_stage() -> void:
 	stage.draw_rect(Rect2(bar, Vector2(ceilf(clampf(sim.hp / sim.max_hp, 0, 1) * 16) * S, 6)), Atlas.PAL.r)
 
 
-## What the Warden is about to do, in dots on the grid: a lane, a ring, or a circle of graves opening.
+## A ring of dots on the grid.
+func circle(at: Vector2, r: float, n: int, colour: Color) -> void:
+	stage.draw_set_transform(Vector2.ZERO)
+	for i in n:
+		stage.draw_rect(Rect2(((at + Vector2.from_angle(float(i) / n * TAU) * r) / S).round() * S, Vector2(6, 6)), colour)
+
+
+## What the boss is about to do, in dots on the grid: a lane, a ring, or a circle of graves opening.
 func _draw_warning(cam: Vector2) -> void:
-	if sim.boss == null or sim.plan == "":
+	if sim.boss == null:
+		return
+	if sim.drag > 0:
+		var gap := sim.boss.pos - sim.pos
+		for i in range(2, int(gap.length() / 18)):
+			circle(sim.pos - cam + gap.normalized() * (i * 18.0 - fmod(clock * 90, 18.0)), 0, 1, Atlas.PAL.q)
+	if sim.plan == "":
 		return
 	stage.draw_set_transform(Vector2.ZERO)
 	var from := sim.boss.pos - cam
@@ -427,7 +492,10 @@ func _draw_warning(cam: Vector2) -> void:
 			for i in int(28 * k) + 2:
 				for edge: Vector2 in [side, -side]:
 					dots.append(from + sim.plan_dir * (i * 15.0) + edge)
-		"ring":
+		"drag":
+			for i in 28:
+				dots.append(sim.pos - cam + Vector2.from_angle(i / 28.0 * TAU) * (130 - 95 * k))
+		"ring", "spiral":
 			for i in 32:
 				dots.append(from + Vector2.from_angle(i / 32.0 * TAU) * (70 + 60 * k))
 		"call":
@@ -477,6 +545,15 @@ func panel(r: Rect2, edge: Color, fill: Color = Atlas.PAL.n) -> void:
 		hud.draw_rect(Rect2(b.position + Vector2(0, S), b.size - Vector2(0, 2 * S)), layer[1])
 
 
+## A quiet dark patch, so numbers read over a crowd.
+func backing(r: Rect2) -> void:
+	r = Rect2(r.position.round(), r.size.round())
+	var ink := Color(Atlas.PAL.k, 0.6)
+	hud.draw_rect(Rect2(r.position.x + S, r.position.y, r.size.x - 2 * S, r.size.y), ink)
+	for x: float in [r.position.x, r.end.x - S]:
+		hud.draw_rect(Rect2(x, r.position.y + S, S, r.size.y - 2 * S), ink)
+
+
 func icon(what: String, at: Vector2, k := S, tint := Color.WHITE) -> void:
 	sprite(hud, what, 0, at, false, false, tint, k)
 	hud.draw_set_transform(Vector2.ZERO)
@@ -493,12 +570,13 @@ func _draw_hud() -> void:
 	buttons.clear()
 	var mid := view / 2
 	if sim.state == Sim.State.TITLE:
-		var art := TITLE.get_size() * maxf(S, ceilf(maxf(view.x / TITLE.get_width(), view.y / TITLE.get_height())))
-		hud.draw_texture_rect(TITLE, Rect2(((view - art) / 2).round(), art), false)
+		var scene: Texture2D = TITLE_MARSH if num("field") == 1 or (filming and sim.field == 1) else TITLE
+		var art := scene.get_size() * maxf(S, ceilf(maxf(view.x / scene.get_width(), view.y / scene.get_height())))
+		hud.draw_texture_rect(scene, Rect2(((view - art) / 2).round(), art), false)
 		var word := WORDMARK.get_size() * 6
 		hud.draw_texture_rect(WORDMARK, Rect2(Vector2(mid.x - word.x / 2, mid.y - 350).round(), word), false)
 		if filming:
-			words("Survive ten minutes. Then kill the Warden.", Vector2(mid.x, mid.y + 180), 3)
+			words("Survive ten minutes. Then kill %s." % String(Rules.FIELDS[sim.field].boss_name).replace("The", "the"), Vector2(mid.x, mid.y + 180), 3)
 		else:
 			_menu()
 		_caption()
@@ -515,10 +593,16 @@ func _draw_hud() -> void:
 	hud.draw_rect(Rect2(0, 0, view.x, 12), Atlas.PAL.n)
 	hud.draw_rect(Rect2(0, 0, floorf(view.x * sim.xp / sim.xp_needed / S) * S, 12), Atlas.PAL.B)
 	hud.draw_rect(Rect2(0, 0, floorf(view.x * sim.xp / sim.xp_needed / S) * S, 3), Atlas.PAL.q)
+	var owned := sim.levels.size()
+	backing(Rect2(15, 27, 102, 42 * owned))
+	var score := maxf(width("Level %d" % sim.level, 3), width("%d kills" % sim.kills, 2))
+	backing(Rect2(view.x - score - 33, 21, score + 24, 57))
 	if sim.boss == null:
+		backing(Rect2(mid.x - 66, 21, 132, 51))
 		words(Rules.stamp(sim.t), Vector2(mid.x, 30), 5)
 	else:
-		words("The Warden", Vector2(mid.x, 30), 3, Atlas.PAL.r)
+		backing(Rect2(mid.x - 219, 21, 438, 63))
+		words(Rules.FIELDS[sim.field].boss_name, Vector2(mid.x, 30), 3)
 		panel(Rect2(mid.x - 210, 57, 420, 18), Atlas.PAL.l, Atlas.PAL.k)
 		hud.draw_rect(Rect2(mid.x - 207, 60, floorf(138 * clampf(sim.boss.hp / sim.boss_full(), 0, 1)) * S, 12), Atlas.PAL.r)
 	words("Level %d" % sim.level, Vector2(view.x - 21, 30), 3, Atlas.PAL.q, 1)
@@ -551,10 +635,14 @@ func _draw_hud() -> void:
 			var won := sim.state == Sim.State.WON
 			_dim(0.45 if won else 0.62)
 			words("You made it to dawn" if won else "You died", Vector2(mid.x, mid.y - 290), 8, Atlas.PAL.y if won else Atlas.PAL.r)
-			words("%s   level %d   %d kills" % [Rules.stamp(sim.t), sim.level, sim.kills], Vector2(mid.x, mid.y - 215), 3)
+			var coins := "" if filming else "   +%d coins" % gain
+			words("%s   level %d   %d kills%s" % [Rules.stamp(sim.t), sim.level, sim.kills, coins], Vector2(mid.x, mid.y - 222), 3)
 			if not filming:
-				words("+%d coins" % gain, Vector2(mid.x, mid.y - 180), 3, Atlas.PAL.a)
 				_menu()
+				if won and not settings and not almanac:
+					var on := Rect2(mid.x - 210, mid.y - 189, 420, 39)
+					panel(on, Atlas.PAL.c if button(on, KEY_E) else Atlas.PAL.a, Atlas.PAL.v)
+					words("E to stay out past dawn", on.get_center() - Vector2(0, 9), 3, Atlas.PAL.y)
 	_caption()
 
 
@@ -586,7 +674,7 @@ func _cards() -> void:
 		words(it.evolved if evo else it.name, Vector2(x, r.position.y + 108), 4, Color(it.color))
 		words("Evolves " + it.name if evo else "New" if l == 0 else "Level %d" % (l + 1), Vector2(x, r.position.y + 144), 2, Atlas.PAL.y if evo or l == 0 else Atlas.PAL.c)
 		var y := r.position.y + 171
-		for line in _wrap(it.blurb, 234, 2):
+		for line in _wrap(it.grown if evo else it.blurb, 234, 2):
 			words(line, Vector2(x, y), 2, Atlas.PAL.T)
 			y += 18
 		if it.partner != "" and not evo:
@@ -615,17 +703,21 @@ func _menu() -> void:
 		panel(back, Atlas.PAL.c if button(back, KEY_ESCAPE) else Atlas.PAL.y, Atlas.PAL.w)
 		words("Esc to go back", back.get_center() - Vector2(0, 9), 3)
 		return
-	for n in 3:
+	if almanac:
+		_almanac()
+		return
+	for n in 4:
+		var shut := n == 3 and not open_marsh()
 		var on := n == sim.hero
-		var r := Rect2(mid.x - 255 + n * 174, top, 162, 135)
+		var r := Rect2(mid.x - 306 + n * 156, top, 144, 135)
 		var hot := button(r, (KEY_1 + n) as Key)
 		panel(r, Atlas.PAL.y if on else Atlas.PAL.l if hot else Atlas.PAL.V, Atlas.PAL.v if on else Atlas.PAL.n)
 		var x := r.get_center().x
-		sprite(hud, HERO_ART[n], [1, 0, 2, 0][int(clock * 6) % 4] if on else 0, Vector2(x, top + 48))
+		sprite(hud, HERO_ART[n], [1, 0, 2, 0][int(clock * 6) % 4] if on else 0, Vector2(x, top + 48), false, shut, Atlas.PAL.k if shut else Color.WHITE)
 		hud.draw_set_transform(Vector2.ZERO)
 		words("%d %s" % [n + 1, Rules.HEROES[n].name], Vector2(x, top + 90), 3, Atlas.PAL.y if on else Atlas.PAL.T)
-		words(Rules.ITEMS[Rules.HEROES[n].item].name, Vector2(x, top + 114), 2, Atlas.PAL.c if on else Atlas.PAL.S)
-	var shop := Rect2(mid.x - 255, top + 150, 510, 162)
+		words("Beat the Warden" if shut else Rules.ITEMS[Rules.HEROES[n].item].name, Vector2(x, top + 114), 2, Atlas.PAL.c if on else Atlas.PAL.S)
+	var shop := Rect2(mid.x - 306, top + 150, 612, 162)
 	panel(shop, Atlas.PAL.V)
 	var coins := num("coins")
 	icon("coin", shop.position + Vector2(27, 24), 3)
@@ -637,21 +729,56 @@ func _menu() -> void:
 		var l := num("perk_" + p)
 		var full := l >= Rules.PERK_TOP
 		var y := shop.position.y + 51 + n * 27
-		var hot := button(Rect2(shop.position.x + 6, y - 6, shop.size.x - 12, 26), (KEY_4 + n) as Key)
+		var hot := button(Rect2(shop.position.x + 6, y - 6, shop.size.x - 12, 26), (KEY_5 + n) as Key)
 		if hot:
 			hud.draw_rect(Rect2(shop.position.x + 6, y - 6, shop.size.x - 12, 26), Atlas.PAL.v)
 		var colour: Color = Atlas.PAL.c if not full and coins >= Rules.perk_cost(l) else Atlas.PAL.S
-		words("%d  %s" % [n + 4, Rules.PERKS[p]], Vector2(shop.position.x + 18, y), 2, colour, 0)
+		words("%d  %s" % [n + 5, Rules.PERKS[p]], Vector2(shop.position.x + 18, y), 2, colour, 0)
 		for i in Rules.PERK_TOP:
-			hud.draw_rect(Rect2(shop.position.x + 276 + i * 15, y, 12, 12), Atlas.PAL.a if i < l else Atlas.PAL.k)
+			hud.draw_rect(Rect2(shop.position.x + 330 + i * 15, y, 12, 12), Atlas.PAL.a if i < l else Atlas.PAL.k)
 		words("Full" if full else "%d coins" % Rules.perk_cost(l), Vector2(shop.end.x - 18, y), 2, colour, 1)
 		n += 1
-	var go := Rect2(mid.x - 150, top + 330, 300, 54)
+	var where := Rect2(mid.x - 306, top + 330, 300, 54)
+	var go := Rect2(mid.x + 6, top + 330, 300, 54)
+	panel(where, Atlas.PAL.c if button(where, KEY_TAB) else Atlas.PAL.V, Atlas.PAL.n)
+	words("Tab  " + Rules.FIELDS[num("field")].name, where.get_center() - Vector2(0, 9), 3, Atlas.PAL.c if open_marsh() else Atlas.PAL.S)
 	panel(go, Atlas.PAL.c if button(go, KEY_SPACE) else Atlas.PAL.y, Atlas.PAL.w)
 	words("Space to start", go.get_center() - Vector2(0, 9), 3)
 	words("WASD, arrows or a pad to move. You attack on your own.", Vector2(mid.x, top + 402), 2, Atlas.PAL.T)
-	var more := Rect2(mid.x - 120, top + 420, 240, 26)
-	words("O for settings", Vector2(mid.x, top + 427), 2, Atlas.PAL.c if button(more, KEY_O) else Atlas.PAL.l)
+	for side: Array in [[-1, KEY_O, "O for settings"], [1, KEY_B, "B for the almanac"]]:
+		var more := Rect2(mid.x + side[0] * 130 - 110, top + 420, 220, 26)
+		words(side[2], Vector2(more.get_center().x, top + 427), 2, Atlas.PAL.c if button(more, side[1]) else Atlas.PAL.l)
+
+
+## Everything you have met and made. A dark shape means not yet.
+func _almanac() -> void:
+	var mid := view / 2
+	var box := Rect2(mid.x - 480, mid.y - 144, 960, 456)
+	panel(box, Atlas.PAL.V)
+	var n := 0
+	for id: String in Rules.NAMES:
+		var met := num("met_" + id)
+		var big: bool = Rules.KINDS[id].tier > 0
+		var at := box.position + Vector2(72 + (n % 7) * 136, 72 + n / 7 * 150)
+		sprite(hud, id, int(clock * 4) if met else 0, at, false, met == 0, Color.WHITE if met else Atlas.PAL.k, 2.0 if big else 3.0)
+		hud.draw_set_transform(Vector2.ZERO)
+		words(Rules.NAMES[id] if met else "?", at + Vector2(0, 57), 2, Atlas.PAL.c if met else Atlas.PAL.S)
+		if met:
+			words(str(met), at + Vector2(0, 75), 2, Atlas.PAL.a)
+		n += 1
+	n = 0
+	for id: String in Rules.ITEMS:
+		if Rules.ITEMS[id].partner == "":
+			continue
+		var made := num("made_" + id)
+		var at := Vector2(box.position.x + 84 + n * 158, box.end.y - 84)
+		sprite(hud, "icon_" + id, 0, at, false, made == 0, Color.WHITE if made else Atlas.PAL.k)
+		hud.draw_set_transform(Vector2.ZERO)
+		words(Rules.ITEMS[id].evolved if made else "?", at + Vector2(0, 33), 2, Color(Rules.ITEMS[id].color) if made else Atlas.PAL.S)
+		n += 1
+	var back := Rect2(mid.x - 150, box.end.y + 12, 300, 54)
+	panel(back, Atlas.PAL.c if button(back, KEY_ESCAPE) else Atlas.PAL.y, Atlas.PAL.w)
+	words("Esc to go back", back.get_center() - Vector2(0, 9), 3)
 
 
 func _settings_rows(top: float) -> void:
