@@ -40,6 +40,7 @@ var dawn := 0.0
 var buttons: Array[Dictionary] = []
 var focus := -1  # the button the pad or arrows are on, -1 while the mouse leads
 var settings := false
+var camera_man: Film  # held here, or it is freed at its first await and the film never ends
 
 
 func _ready() -> void:
@@ -79,9 +80,11 @@ func _ready() -> void:
 	_apply()
 	music.play()
 	if film >= 0:
-		Film.new().play(self, args[film + 1])
+		camera_man = Film.new()
+		camera_man.play(self, args[film + 1])
 	elif shots >= 0:
-		Film.new().shots(self, args[shots + 1])
+		camera_man = Film.new()
+		camera_man.shots(self, args[shots + 1])
 
 
 func num(key: String) -> int:
