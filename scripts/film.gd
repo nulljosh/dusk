@@ -76,7 +76,7 @@ func play(m: Node2D, kind: String) -> void:
 		_until(g, c[0])
 		g.quiet = false
 		main.sim = g
-		main.fx.clear()
+		main.new_run()
 		main.caption = c[2]
 		var hold := 0
 		for i in int(c[1] * 60):
@@ -122,6 +122,10 @@ func shots(m: Node2D, dir: String) -> void:
 		main.save.set_value("dusk", "made_" + id, 1)
 	main.almanac = true
 	await snap(dir + "/almanac.png")
+	main.page = 1
+	for i in [0, 2, 5, 7]:
+		main.save.set_value("dusk", "kept_%d" % i, 1)
+	await snap(dir + "/keepsakes.png")
 	main.almanac = false
 	var g: Sim
 	for n in SCENES.size():
@@ -135,9 +139,12 @@ func shots(m: Node2D, dir: String) -> void:
 		g.level = scene[2]
 		g.levels = scene[3].duplicate()
 		main.sim = g
-		main.fx.clear()
+		main.new_run()
+		g.quiet = false
 		while g.t < t:
 			_nudge(g)
+			main.animate(DT)
+		g.add_keg(g.pos + Vector2(170, 90))
 		if t > Sim.RUN_LENGTH:
 			g.boss.pos = g.pos + Vector2(250, -60)
 			g.boss.hp = g.boss_full() * 0.7

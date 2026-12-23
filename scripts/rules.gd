@@ -35,6 +35,18 @@ const NAMES := {
 	"wisp": "Wisp", "mudling": "Mudling", "mudlet": "Mudlet", "snag": "Snag", "toad": "Toad King", "ferryman": "The Ferryman",
 }
 
+## Lost things. One turns up in each run, and the almanac keeps them.
+const KEEPSAKES := [
+	["Tin whistle", "Two notes work. Someone knew a song with two notes."],
+	["Wedding ring", "Inside, very small: back by dark."],
+	["Paper boat", "Folded from a page of the bell ringer's diary."],
+	["Left boot", "The right one is still walking, they say."],
+	["House key", "The house is gone. The key is still warm."],
+	["Jar of peaches", "Best before a year nobody remembers."],
+	["Bell rope", "Cut, not worn. Somebody wanted it quiet."],
+	["Warden's list", "Every name crossed out but yours."],
+]
+
 ## Bought with coins between runs and kept for good.
 const PERKS := {
 	"health": "Health +10",

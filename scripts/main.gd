@@ -15,6 +15,10 @@ const DEFAULTS := {music = 4, sound = 4, shake = 1}
 const HERO_ART := ["mage", "knight", "witch", "ranger"]
 const PROP_ODDS := [["tuft", "tuft", "tuft", "tuft2", "tuft2", "tuft2", "flower", "flower", "flower2", "pebble", "pebble", "pebble", "shroom", "stone", "stone", "grave", "cross", "stump", "bone", "slab", "slab", "fence"],
 	["reeds", "reeds", "reeds", "reeds", "tuft", "tuft2", "lily", "lily", "lilyflower", "puddle", "puddle", "puddle", "pebble", "log", "post", "shroom", "bone"]]
+const STAIN := {bat = "v", ghoul = "g", bones = "T", brute = "w", elite = "o", warden = "V", croaker = "g",
+	wisp = "B", mudling = "h", mudlet = "h", snag = "m", toad = "g", ferryman = "b"}
+const MARKS := 260
+const LOG := "user://runs.log"
 const SHADOW := {bat = "shadow_s", ghoul = "shadow_s", bones = "shadow_s", brute = "shadow_m", elite = "shadow_l", warden = "shadow_xl",
 	croaker = "shadow_s", wisp = "shadow_s", mudling = "shadow_m", mudlet = "shadow_s", snag = "shadow_m", toad = "shadow_l", ferryman = "shadow_xl"}
 
@@ -45,6 +49,15 @@ var focus := -1  # the button the pad or arrows are on, -1 while the mouse leads
 var settings := false
 var almanac := false
 var paid := 0  # coins already banked this run, when you stay past dawn
+var marks: Array[Dictionary] = []  # what the dead leave on the ground
+var mark_turn := 0
+var soles := 0  # prints left on your boots
+var sole_colour := Color.WHITE
+var last_print := Vector2.ZERO
+var slow := 0.0  # seconds of slow motion left, in real time
+var page := 0  # of the almanac
+var found := -1  # the keepsake just picked up
+var found_t := 0.0
 var tally := {}  # what died this run
 var camera_man: Film  # held here, or it is freed at its first await and the film never ends
 
@@ -124,6 +137,9 @@ func _process(dt: float) -> void:
 				float(Input.is_physical_key_pressed(KEY_D)) - float(Input.is_physical_key_pressed(KEY_A)),
 				float(Input.is_physical_key_pressed(KEY_S)) - float(Input.is_physical_key_pressed(KEY_W)))
 			sim.dir = (stick + keys).limit_length()
+			slow = maxf(0, slow - dt)
+			if slow > 0:
+				dt *= 0.25
 			advance(minf(dt, 0.05))
 	animate(dt)
 
@@ -142,8 +158,54 @@ func advance(dt: float) -> void:
 		tally.clear()
 		if sim.state == Sim.State.WON:
 			save.set_value("dusk", "won_%d" % sim.field, 1)
+		_log()
 		save.set_value("dusk", "best", maxi(num("best"), int(sim.t)))
 		put("coins", num("coins") + gain)
+
+
+## One line a run, on this computer only, so a playtest can be read afterwards. Keeps the last 200.
+func _log() -> void:
+	var lines := FileAccess.get_file_as_string(LOG).split("\n", false) if FileAccess.file_exists(LOG) else PackedStringArray()
+	lines.append(JSON.stringify({time = Rules.stamp(sim.t), won = sim.state == Sim.State.WON, hero = Rules.HEROES[sim.hero].name,
+		field = Rules.FIELDS[sim.field].name, level = sim.level, kills = sim.kills, killer = sim.killer, build = sim.levels, fps = Engine.get_frames_per_second()}))
+	var f := FileAccess.open(LOG, FileAccess.WRITE)
+	if f != null:
+		f.store_string("\n".join(lines.slice(-200)) + "\n")
+
+
+func new_run() -> void:
+	fx.clear()
+	marks.clear()
+	mark_turn = 0
+	soles = 0
+	slow = 0.0
+	found_t = 0.0
+
+
+func mark(at: Vector2, colour: Color, kind: int) -> void:
+	var m := {pos = at, colour = colour, kind = kind}
+	if marks.size() < MARKS:
+		marks.append(m)
+	else:
+		marks[mark_turn] = m
+		mark_turn = (mark_turn + 1) % MARKS
+
+
+## Walk through what is left of something and it comes with you for a few steps.
+func _prints() -> void:
+	if sim.pos.distance_to(last_print) < 26:
+		return
+	var way := (sim.pos - last_print).normalized()
+	last_print = sim.pos
+	var feet := sim.pos + Vector2(0, 30)
+	for m in marks:
+		if m.kind < 4 and m.pos.distance_squared_to(feet) < 500:
+			soles = 12
+			sole_colour = m.colour
+			return
+	if soles > 0:
+		soles -= 1
+		mark(feet + way.orthogonal() * (6 if soles % 2 else -6), Color(sole_colour, 0.25 + soles * 0.05), 4)
 
 
 ## Everything that moves for show only. Never touches sim.rng.
@@ -151,8 +213,11 @@ func animate(dt: float) -> void:
 	for e in sim.events:
 		_react(e)
 	sim.events.clear()
+	if sim.state == Sim.State.PLAYING:
+		_prints()
 	if sim.state != Sim.State.PAUSED:
 		clock += dt
+		found_t = maxf(0, found_t - dt)
 		for f in fx:
 			f.age += dt
 			f.pos += f.vel * dt
@@ -201,17 +266,33 @@ func _react(e: Dictionary) -> void:
 		"die":
 			puff(e.extra, e.pos, 0.09, Vector2.ZERO, Color.WHITE, 0.7)
 			puff("puff", e.pos, 0.3)
+			mark(e.pos + Vector2(0, 14), Color(Atlas.PAL[STAIN[e.extra]], 0.55), hash(Vector2i(e.pos)) & 3)
 			if not filming:
 				tally[e.extra] = tally.get(e.extra, 0) + 1
 			if Rules.KINDS[e.extra].tier > 0:
 				shake = 1.0
 				glare = 0.5
+				slow = 0.5
 				for i in 24:
 					puff("spark", e.pos, 0.7, Vector2.from_angle(i / 24.0 * TAU) * (140 + 60 * (i % 3)))
 		"bite":
 			hit = 1.0
 			shake = maxf(shake, 0.35)
+		"boom":
+			shake = maxf(shake, 0.8)
+			fx.append({what = "ring", pos = e.pos, vel = Vector2.ZERO, life = 0.35, age = 0.0, reach = e.extra})
+			for i in 7:
+				puff("blast", e.pos + (Vector2.from_angle(i / 6.0 * TAU) * 66 if i < 6 else Vector2.ZERO), 0.32)
+			mark(e.pos, Color(Atlas.PAL.k, 0.6), 5)
 		"take":
+			if e.extra == "keepsake" and not filming:
+				found = randi() % Rules.KEEPSAKES.size()
+				for i in Rules.KEEPSAKES.size():
+					if num("kept_%d" % found) == 0:
+						break
+					found = (found + 1) % Rules.KEEPSAKES.size()
+				put("kept_%d" % found, num("kept_%d" % found) + 1)
+				found_t = 5.0
 			if e.extra == "bomb":
 				glare = 1.0
 				shake = 1.0
@@ -291,7 +372,10 @@ func press(key: Key) -> void:
 		put("full", 1 - num("full"))
 		_apply()
 	elif almanac:
-		almanac = false
+		if key == KEY_TAB:
+			page = 1 - page
+		else:
+			almanac = false
 		focus = -1
 	elif settings or sim.state == Sim.State.PAUSED and n >= 0 and n < 4:
 		if key in [KEY_ESCAPE, KEY_O, KEY_SPACE]:
@@ -326,7 +410,8 @@ func press(key: Key) -> void:
 	elif menu and key in [KEY_SPACE, KEY_ENTER]:
 		for p: String in Rules.PERKS:
 			sim.perks[p] = num("perk_" + p)
-		fx.clear()
+		new_run()
+		last_print = Vector2.ZERO
 		tally.clear()
 		paid = 0
 		focus = -1
@@ -398,6 +483,15 @@ func _draw_stage() -> void:
 	var tint: Color = stage.get_meta("tint", Color.WHITE)
 	var seen := Rect2(cam, view).grow(90)
 	var dim := Color(1, 1, 1, 0.38)
+	stage.draw_set_transform(Vector2.ZERO)
+	for m in marks:
+		if seen.has_point(m.pos):
+			_draw_mark(((m.pos - cam) / S).round() * S, m)
+	for k in sim.kegs:
+		sprite(stage, "shadow_s", 0, k.pos + Vector2(0, 18) - cam, false, false, dim)
+		sprite(stage, "keg", 0, k.pos - cam, false, k.fuse > 0 and int(clock * 14) % 2 == 0)
+		if k.fuse > 0:
+			circle(k.pos - cam, 150, 40, Atlas.PAL.y)
 	# Shadows first, so nobody stands on a neighbour's face.
 	for e in sim.enemies:
 		if seen.has_point(e.pos):
@@ -462,6 +556,24 @@ func _draw_stage() -> void:
 	stage.draw_rect(Rect2(bar - Vector2(S, S), Vector2(54, 12)), Atlas.PAL.k)
 	stage.draw_rect(Rect2(bar, Vector2(48, 6)), Atlas.PAL.w)
 	stage.draw_rect(Rect2(bar, Vector2(ceilf(clampf(sim.hp / sim.max_hp, 0, 1) * 16) * S, 6)), Atlas.PAL.r)
+
+
+## A splat, a boot print (4) or a scorch (5), all in whole art pixels.
+func _draw_mark(at: Vector2, m: Dictionary) -> void:
+	if m.kind == 4:
+		stage.draw_rect(Rect2(at, Vector2(2 * S, S)), m.colour)
+		return
+	if m.kind == 5:
+		for row in range(-5, 6):
+			var half := roundf(sqrt(30.0 - row * row) * 1.7)
+			stage.draw_rect(Rect2(at + Vector2(-half, row) * S, Vector2(2 * half, 1) * S), m.colour)
+		return
+	var flip := -1 if m.kind & 1 else 1
+	stage.draw_rect(Rect2(at + Vector2(-3, 0) * S, Vector2(6, 2) * S), m.colour)
+	stage.draw_rect(Rect2(at + Vector2(-2, 2) * S, Vector2(4, 1) * S), m.colour)
+	stage.draw_rect(Rect2(at + Vector2(5 * flip, -1) * S, Vector2(S, S)), m.colour)
+	if m.kind & 2:
+		stage.draw_rect(Rect2(at + Vector2(-5 * flip, 3) * S, Vector2(2 * S, S)), m.colour)
 
 
 ## A ring of dots on the grid.
@@ -621,6 +733,15 @@ func _draw_hud() -> void:
 			hud.draw_rect(pip, Atlas.PAL.y if evo else Atlas.PAL.c if on else Atlas.PAL.v)
 		row += 1
 
+	if found_t > 0 and sim.state == Sim.State.PLAYING:
+		var kept: Array = Rules.KEEPSAKES[found]
+		var wide := maxf(width(kept[0], 3), width(kept[1], 2)) + 90
+		var box := Rect2(mid.x - wide / 2, view.y - 108, wide, 66)
+		panel(box, Atlas.PAL.a)
+		icon("keepsake", box.position + Vector2(33, 33))
+		words(kept[0], box.position + Vector2(66, 15), 3, Atlas.PAL.y, 0)
+		words(kept[1], box.position + Vector2(66, 42), 2, Atlas.PAL.T, 0)
+
 	match sim.state:
 		Sim.State.LEVEL_UP:
 			_cards()
@@ -635,6 +756,8 @@ func _draw_hud() -> void:
 			var won := sim.state == Sim.State.WON
 			_dim(0.45 if won else 0.62)
 			words("You made it to dawn" if won else "You died", Vector2(mid.x, mid.y - 290), 8, Atlas.PAL.y if won else Atlas.PAL.r)
+			if not won and Rules.NAMES.has(sim.killer):
+				words("%s got you" % Rules.NAMES[sim.killer], Vector2(mid.x, mid.y - 186), 2, Atlas.PAL.T)
 			var coins := "" if filming else "   +%d coins" % gain
 			words("%s   level %d   %d kills%s" % [Rules.stamp(sim.t), sim.level, sim.kills, coins], Vector2(mid.x, mid.y - 222), 3)
 			if not filming:
@@ -716,7 +839,7 @@ func _menu() -> void:
 		sprite(hud, HERO_ART[n], [1, 0, 2, 0][int(clock * 6) % 4] if on else 0, Vector2(x, top + 48), false, shut, Atlas.PAL.k if shut else Color.WHITE)
 		hud.draw_set_transform(Vector2.ZERO)
 		words("%d %s" % [n + 1, Rules.HEROES[n].name], Vector2(x, top + 90), 3, Atlas.PAL.y if on else Atlas.PAL.T)
-		words("Beat the Warden" if shut else Rules.ITEMS[Rules.HEROES[n].item].name, Vector2(x, top + 114), 2, Atlas.PAL.c if on else Atlas.PAL.S)
+		words("Beat Warden" if shut else Rules.ITEMS[Rules.HEROES[n].item].name, Vector2(x, top + 114), 2, Atlas.PAL.c if on else Atlas.PAL.S)
 	var shop := Rect2(mid.x - 306, top + 150, 612, 162)
 	panel(shop, Atlas.PAL.V)
 	var coins := num("coins")
@@ -755,6 +878,22 @@ func _almanac() -> void:
 	var mid := view / 2
 	var box := Rect2(mid.x - 480, mid.y - 144, 960, 456)
 	panel(box, Atlas.PAL.V)
+	var turn := Rect2(mid.x - 306, box.end.y + 12, 300, 54)
+	panel(turn, Atlas.PAL.c if button(turn, KEY_TAB) else Atlas.PAL.V, Atlas.PAL.n)
+	words("Tab  Keepsakes" if page == 0 else "Tab  Creatures", turn.get_center() - Vector2(0, 9), 3)
+	var back := Rect2(mid.x + 6, box.end.y + 12, 300, 54)
+	panel(back, Atlas.PAL.c if button(back, KEY_ESCAPE) else Atlas.PAL.y, Atlas.PAL.w)
+	words("Esc to go back", back.get_center() - Vector2(0, 9), 3)
+	if page == 1:
+		for i in Rules.KEEPSAKES.size():
+			var has := num("kept_%d" % i) > 0
+			var y := box.position.y + 39 + i * 52
+			sprite(hud, "keepsake", 0, Vector2(box.position.x + 48, y), false, not has, Color.WHITE if has else Atlas.PAL.k)
+			hud.draw_set_transform(Vector2.ZERO)
+			words(Rules.KEEPSAKES[i][0] if has else "?", Vector2(box.position.x + 90, y - 9), 3, Atlas.PAL.y if has else Atlas.PAL.S, 0)
+			if has:
+				words(Rules.KEEPSAKES[i][1], Vector2(box.position.x + 380, y - 6), 2, Atlas.PAL.T, 0)
+		return
 	var n := 0
 	for id: String in Rules.NAMES:
 		var met := num("met_" + id)
@@ -776,9 +915,6 @@ func _almanac() -> void:
 		hud.draw_set_transform(Vector2.ZERO)
 		words(Rules.ITEMS[id].evolved if made else "?", at + Vector2(0, 33), 2, Color(Rules.ITEMS[id].color) if made else Atlas.PAL.S)
 		n += 1
-	var back := Rect2(mid.x - 150, box.end.y + 12, 300, 54)
-	panel(back, Atlas.PAL.c if button(back, KEY_ESCAPE) else Atlas.PAL.y, Atlas.PAL.w)
-	words("Esc to go back", back.get_center() - Vector2(0, 9), 3)
 
 
 func _settings_rows(top: float) -> void:

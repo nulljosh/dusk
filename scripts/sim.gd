@@ -51,6 +51,12 @@ class Flare:
 	var wait := FUSE
 
 
+## Powder. A shot or a blade sets it off at once. Touch it to light the fuse, then run.
+class Keg:
+	var pos: Vector2
+	var fuse := -1.0  # below zero while unlit
+
+
 class Gem:
 	var pos: Vector2
 	var xp: int
@@ -88,6 +94,10 @@ var shots: Array[Shot] = []
 var flares: Array[Flare] = []
 var gems: Array[Gem] = []
 var pickups: Array[Pickup] = []
+var kegs: Array[Keg] = []
+var keg_cd := 18.0
+var keepsake_at := 0.0  # when this run's keepsake turns up
+var killer := ""  # what hurt you last
 var boss: Enemy
 var embers: Array[Ember] = []
 var plan := ""  # what the Warden is about to do: charge, ring or call
@@ -179,6 +189,10 @@ func start(run_seed: int) -> void:
 	flares.clear()
 	gems.clear()
 	pickups.clear()
+	kegs.clear()
+	keg_cd = 18.0
+	keepsake_at = rng.randf_range(90, 300)
+	killer = ""
 	events.clear()
 	boss = null
 	embers.clear()
@@ -213,6 +227,7 @@ func step(dt: float) -> void:
 	_boss(dt)
 	_fire(dt)
 	_move_shots(dt)
+	_kegs(dt)
 	_reap()
 	_collect(dt)
 	if state != State.PLAYING:
@@ -253,6 +268,13 @@ func _spawn(dt: float) -> void:
 		pickup_cd = 20
 		var what: String = ["heart", "magnet", "bomb"][rng.randi_range(0, 2)]
 		drop(what, pos + Vector2.from_angle(angle()) * rng.randf_range(220, 380))
+	keg_cd -= dt
+	if keg_cd <= 0 and kegs.size() < 4:
+		keg_cd = 22
+		add_keg(pos + Vector2.from_angle(angle()) * rng.randf_range(240, 420))
+	if keepsake_at > 0 and t >= keepsake_at:
+		keepsake_at = 0
+		drop("keepsake", pos + Vector2.from_angle(angle()) * 320)
 	var flock := 16 + int(t / 25)
 	if swarm_cd <= 0 and enemies.size() + flock <= ENEMY_CAP:
 		swarm_cd = 35
@@ -339,6 +361,7 @@ func _move_enemies(dt: float) -> void:
 			if d < a.kind.radius + 12 and a.bite <= 0:
 				a.bite = 0.6
 				hp -= a.kind.dmg
+				killer = a.kind.id
 				note("bite", pos)
 		if big:
 			bigs.append(a)
@@ -360,6 +383,7 @@ func _boss(dt: float) -> void:
 		if e.pos.distance_to(pos) < 20:
 			e.life = 0
 			hp -= 14
+			killer = Rules.FIELDS[field].boss
 			note("bite", pos)
 	embers = embers.filter(func(e: Ember) -> bool: return e.life > 0)
 	if boss == null:
@@ -516,15 +540,15 @@ func _boomerangs(dt: float) -> void:
 	boomerang_cd -= dt
 	if l == 0 or boomerang_cd > 0 or enemies.is_empty():
 		return
-	boomerang_cd = (1.0 if l == 6 else 1.35) * haste
-	var count := 6 if l == 6 else (l + 1) / 2
+	boomerang_cd = (0.95 if l == 6 else 1.1) * haste
+	var count := 6 if l == 6 else 1 + l / 2
 	var near := _nearest(1)
 	if near.is_empty():
 		return
 	var aim := (near[0].pos - pos).angle()
 	for i in count:
 		var a := aim + (i / 6.0 * TAU if l == 6 else (i - (count - 1) / 2.0) * 0.5)
-		_shoot("boomerang", Vector2.from_angle(a) * 430, 11 + 5 * l, 9999)
+		_shoot("boomerang", Vector2.from_angle(a) * 430, 13 + 6 * l, 9999)
 		shots[-1].life = 6.0
 	note("bolt", pos)
 
@@ -549,6 +573,40 @@ func _flares(dt: float) -> void:
 					hurt(e, 14 + 7 * l, f.pos, 90)
 			note("burst", f.pos, r)
 	flares = flares.filter(func(f: Flare) -> bool: return f.wait > 0)
+
+
+func add_keg(at: Vector2) -> void:
+	var k := Keg.new()
+	k.pos = at
+	kegs.append(k)
+
+
+func _kegs(dt: float) -> void:
+	for k in kegs:
+		if k.pos.distance_to(pos) > spawn_radius * 1.6:
+			k.pos = pos + Vector2.from_angle(angle()) * rng.randf_range(300, 460)
+		if k.fuse < 0:
+			for s in shots:
+				if s.pos.distance_to(k.pos) < 24:
+					k.fuse = 0.0
+			for i in blade_count:
+				if blade_pos(i).distance_to(k.pos) < 26:
+					k.fuse = 0.0
+			if k.fuse < 0 and k.pos.distance_to(pos) < 30:
+				k.fuse = 0.9
+				note("warn", k.pos)
+		elif k.fuse > 0:
+			k.fuse = maxf(0, k.fuse - dt)
+		if k.fuse == 0:
+			for e in enemies:
+				if e.pos.distance_to(k.pos) < 150 + e.kind.radius:
+					hurt(e, 60 + t * 0.4, k.pos, 220)
+			# One keg sets off the next.
+			for other in kegs:
+				if other != k and other.fuse < 0 and other.pos.distance_to(k.pos) < 150:
+					other.fuse = 0.12
+			note("boom", k.pos, 150.0)
+	kegs = kegs.filter(func(k: Keg) -> bool: return k.fuse != 0)
 
 
 func _strike(s: Shot, e: Enemy) -> void:
@@ -665,6 +723,8 @@ func take(kind: String) -> void:
 		"chest":
 			pending += 3 if rng.randf() < 0.25 else 1
 			coins += 10
+		"keepsake":
+			coins += 25
 
 
 func _collect(dt: float) -> void:

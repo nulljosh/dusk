@@ -654,6 +654,34 @@ SPRITES["bomb"] = [text(r) for r in ("""
     ..kssnnnk..
     ...kkkkk...
 """)]
+SPRITES["keg"] = [text("""
+    ....kkkkk...
+    ..kkHtttHkk.
+    .kHtHHHHHthk
+    .kSSTTTSSSsk
+    .kHtHHoHHhhk
+    .kHtHoaoHhhk
+    .kHtHoyoHhhk
+    .kHtHHoHHhhk
+    .kSSTTTSSSsk
+    .khHHHHHHhhk
+    ..kkhhhhhkk.
+    ....kkkkk...
+""")]
+SPRITES["keepsake"] = [text("""
+    ...kkkkk...
+    ..kaaaaok..
+    .kaykkkaok.
+    .kak...kok.
+    kkkkkkkkkkk
+    kpccccccctk
+    kcrrcccrrtk
+    kcrrrrrrrtk
+    kccrrrrrctk
+    kcccrrrcctk
+    kttttttttHk
+    .kkkkkkkkk.
+""")]
 SPRITES["chest"] = [text("""
     ..kkkkkkkkkk..
     .kttHHHHHHHHk.

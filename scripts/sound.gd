@@ -29,6 +29,7 @@ func play(what: String, at: float) -> void:
 	if level <= 0 or (since >= 0 and since < GAP.get(what, 0.0)):
 		return
 	last[what] = at
+	what = {boom = "bomb", keepsake = "chest"}.get(what, what)
 	var pitch := 1.0
 	if what == "gem":
 		streak = mini(streak + 1, 12) if since < 0.35 else 0

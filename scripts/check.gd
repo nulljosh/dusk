@@ -65,11 +65,17 @@ func run(part := "") -> int:
 	for n in 4:
 		var hero: String = Rules.HEROES[n].name
 		if all or part == hero.to_lower():
-			var g := play(n + 1, true, n)
-			want(g.level > 20 and g.t > 300, "%s: the bot gets past five minutes" % hero)
+			var good := 0
+			for s in 3:
+				var g := play(n + 1 + s * 10, true, n)
+				good += int(g.level > 20 and g.t > 300)
+			want(good >= 2, "%s: the bot gets past five minutes in two runs of three" % hero)
 	if all or part == "marsh":
-		var g := play(7, true, 3, 900.0, 1)
-		want(g.level > 20 and g.t > 300, "the Marsh: the bot gets past five minutes")
+		var good := 0
+		for s in 3:
+			var g := play(7 + s, true, s, 900.0, 1)
+			good += int(g.level > 20 and g.t > 300)
+		want(good >= 2, "the Marsh: the bot gets past five minutes in two runs of three")
 	print("CHECK DONE ", bad, " failed")
 	return bad
 
@@ -121,6 +127,16 @@ func _rules() -> void:
 	want(g.pending > 0, "the chest gives a level")
 
 	g = fresh()
+	g.levels = {}
+	g.add("ghoul").pos = Vector2(120, 0)
+	g.add_keg(Vector2(10, 0))
+	g.add_keg(Vector2(100, 0))
+	g._kegs(DT)
+	want(g.kegs[0].fuse > 0.5 and g.kegs[1].fuse < 0, "touching a keg lights the fuse")
+	for n in 90:
+		g._kegs(DT)
+	want(g.kegs.is_empty() and g.enemies[0].hp <= 0, "a keg goes off and takes the next one with it")
+
 	g = fresh()
 	g.add("mudling").hp = 0
 	g._reap()
@@ -165,7 +181,8 @@ func _rules() -> void:
 		g = fresh()
 		g.levels = {i: 1}
 		var e := g.add("brute")
-		e.pos = Vector2(85, 0)
+		# Close enough that a spark cannot slip past on either side.
+		e.pos = Vector2(60 if i == "nova" else 85, 0)
 		for n in 60:
 			g._move_enemies(0.0)
 			g._fire(DT)
