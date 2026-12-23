@@ -1,6 +1,7 @@
 name: film
 on:
   workflow_dispatch:
+  push: { branches: [film] }  # push here to film a branch before it merges
 permissions: { contents: read }
 jobs:
   film:
