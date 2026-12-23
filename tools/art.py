@@ -1124,7 +1124,7 @@ def marsh(w=520, h=300):
     """The Marsh at last light: a low moon, black water, reeds and a far lamp."""
     g = Grid(w, h)
     horizon = int(h * .6)
-    sky(g, horizon - 2, int(w * .5), 46, "qBbbmmmvvnnnn", "iiccqq")
+    sky(g, horizon - 2, int(w * .5), 46, "qBbbmmmvvnnnn", "iicccc")
     r = 11
     for _ in range(80):
         r = r * 16807 % 2147483647
