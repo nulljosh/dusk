@@ -2,7 +2,7 @@
 
 *Last updated December 23, 2026*
 
-Dusk collects nothing. It has no account, no ads and no tracking, and it never goes online.
+The game collects nothing. It has no account, no ads and no tracking. The downloaded game never goes online. The browser version loads from our website, then plays on your own device.
 
 ## What it saves
 Two small files on your own computer. `save.cfg` holds your coins, upgrades, best time, hero, settings, and what you have met, found and beaten. `runs.log` holds one line for each of your last 200 runs: how long, which hero, your build and what got you. Nobody else can see it, including us.
@@ -10,6 +10,7 @@ Two small files on your own computer. `save.cfg` holds your coins, upgrades, bes
 - Mac: `~/Library/Application Support/Dusk/save.cfg`
 - Windows: `%APPDATA%\Dusk\save.cfg`
 - Linux: `~/.local/share/Dusk/save.cfg`
+- Browser: the same files, in the storage your browser keeps for dusk.jaybulb.com. Clearing that site's data deletes them
 
 `runs.log` sits in the same folder. Delete both and it is all gone. Godot, the engine Dusk is made with, also keeps a short log beside them in `logs`. That stays on your computer too.
 

@@ -112,6 +112,10 @@ func shots(m: Node2D, dir: String) -> void:
 	await frame()
 	main.view = main.get_viewport_rect().size
 	main.filming = false
+	main._fit()
+	await frame()
+	main.view = main.get_viewport_rect().size
+	main.touch = main.tall
 	main.set_process(false)
 	for t in [0.7, 1.9]:
 		main.splash_t = t

@@ -15,10 +15,12 @@ jobs:
         run: grep -q "config/version=\"${GITHUB_REF_NAME#v}\"" project.godot && grep -q "short_version=\"${GITHUB_REF_NAME#v}\"" export_presets.cfg
       - name: Build
         run: |
-          mkdir -p build/windows build/linux
+          mkdir -p build/windows build/linux build/web
           ./godot-bin --headless --path . --export-release macOS build/Dusk-mac.zip 2>&1 | tee export.log
           ./godot-bin --headless --path . --export-release Windows build/windows/Dusk.exe 2>&1 | tee -a export.log
           ./godot-bin --headless --path . --export-release Linux build/linux/Dusk.x86_64 2>&1 | tee -a export.log
+          ./godot-bin --headless --path . --export-release Web build/web/index.html 2>&1 | tee -a export.log
+          gzip -9 -c build/web/index.wasm > build/web/index.wasm.bin && rm build/web/index.wasm  # the host takes files up to 25 MB
           if grep -E "SCRIPT ERROR|export.*failed" export.log; then exit 1; fi
           (cd build/windows && zip -q ../Dusk-windows.zip Dusk.exe) && (cd build/linux && zip -q ../Dusk-linux.zip Dusk.x86_64)
           ls -la build
@@ -26,6 +28,8 @@ jobs:
         run: build/linux/Dusk.x86_64 --headless -- --check rules | tee built.log && grep -q "CHECK DONE 0 failed" built.log
       - uses: actions/upload-artifact@v4
         with: { name: apps, path: "build/*.zip" }
+      - uses: actions/upload-artifact@v4
+        with: { name: web, path: build/web }
       - if: github.ref_type == 'tag'
         env: { GH_TOKEN: "${{ github.token }}" }
         run: gh release view "$GITHUB_REF_NAME" || gh release create "$GITHUB_REF_NAME" --title "Dusk ${GITHUB_REF_NAME#v}" --generate-notes; gh release upload "$GITHUB_REF_NAME" build/*.zip --clobber

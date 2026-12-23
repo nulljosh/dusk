@@ -39,6 +39,9 @@ jobs:
           xvfb-run -s "-screen 0 1280x800x24" ./godot-bin --path . --audio-driver Dummy --fixed-fps 60 -- --shots "$PWD/build/shots" 2>&1 | tee shots.log
           if grep -E "SCRIPT ERROR|SHADER ERROR" shots.log; then exit 1; fi
           grep -q "SHOTS DONE" shots.log
+          xvfb-run -s "-screen 0 1280x1500x24" ./godot-bin --path . --resolution 660x1428 --audio-driver Dummy --fixed-fps 60 -- --shots "$PWD/build/shots/phone" 2>&1 | tee phone.log
+          if grep -E "SCRIPT ERROR|SHADER ERROR" phone.log; then exit 1; fi
+          grep -q "SHOTS DONE" phone.log
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: shots, path: build/shots }
