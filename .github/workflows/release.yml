@@ -45,7 +45,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with: { name: apps }
-      - run: unzip -q ${{ matrix.zip }} && ls -la && mkdir shots
+      - run: mkdir shots && if [ "$RUNNER_OS" = Windows ]; then 7z x -y ${{ matrix.zip }}; else unzip -q ${{ matrix.zip }}; fi && ls -la
       - if: runner.os == 'Linux'
         run: |
           for i in 1 2 3; do
@@ -57,19 +57,21 @@ jobs:
           timeout 300 ${{ matrix.game }} --headless --log-file "$here/check.log" -- --check rules || true
           cat check.log; grep -q "CHECK DONE 0 failed" check.log
       - name: Stays open the way a player starts it
+        if: "!cancelled()"
         run: |
           ${{ matrix.game }} & p=$!
           sleep 15; kill -0 $p
           if [ "$RUNNER_OS" = Windows ]; then powershell -Command 'Add-Type -AssemblyName System.Windows.Forms,System.Drawing; $b=[System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $i=New-Object Drawing.Bitmap $b.Width,$b.Height; [Drawing.Graphics]::FromImage($i).CopyFromScreen(0,0,0,0,$i.Size); $i.Save("$PWD\shots\desktop.png")'; fi
           kill $p
       - name: Draws every screen
+        if: "!cancelled()"
         run: |
           here=$(pwd -W 2>/dev/null || pwd)
           timeout 600 ${{ matrix.game }} --fixed-fps 60 --log-file "$here/shots.log" -- --shots "$here/shots" || true
           cat shots.log; grep -q "SHOTS DONE" shots.log
           if grep -E "SCRIPT ERROR|SHADER ERROR" shots.log; then exit 1; fi
       - name: Has our name and icon
-        if: runner.os == 'Windows'
+        if: runner.os == 'Windows' && !cancelled()
         shell: pwsh
         run: |
           $v = (Get-Item Dusk.exe).VersionInfo
