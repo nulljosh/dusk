@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Draws every sprite in Dusk. No dependencies: python3 tools/art.py
 
-Writes art/sprites.png, art/ground.png and scripts/atlas.gd. With --preview FILE it also writes a contact sheet.
+Writes art/*.png, icon.svg and scripts/atlas.gd. --brand also writes docs/brand, --preview DIR writes big copies to look at.
 Every sprite is original, drawn here as text or shapes with the 26 colours in PAL. One sprite pixel is always 3 screen pixels.
 """
 import math, struct, sys, zlib
@@ -710,7 +710,7 @@ FONT = dict(zip("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.,:!?+-%/'()*", """
 .###. #...# #...# #.#.# #..#. .##.#|####. #...# #...# ####. #..#. #...#|.#### #.... .###. ....# ....# ####.|##### ..#.. ..#.. ..#.. ..#.. ..#..
 #...# #...# #...# #...# #...# .###.|#...# #...# #...# #...# .#.#. ..#..|#...# #...# #...# #.#.# ##.## #...#|#...# .#.#. ..#.. ..#.. .#.#. #...#
 #...# #...# .#.#. ..#.. ..#.. ..#..|##### ...#. ..#.. .#... #.... #####|.###. #...# #..## ##..# #...# .###.|.#. ##. .#. .#. .#. ###
-####. ....# ..##. .#... #.... #####|####. ....# .###. ....# ....# ####.|#..#. #..#. #..#. ##### ...#. ...#.|##### #.... ####. ....# ....# ####.
+.###. #...# ...#. ..#.. .#... #####|####. ....# .###. ....# ....# ####.|#..#. #..#. #..#. ##### ...#. ...#.|##### #.... ####. ....# ....# ####.
 .###. #.... ####. #...# #...# .###.|##### ....# ...#. ..#.. ..#.. ..#..|.###. #...# .###. #...# #...# .###.|.###. #...# #...# .#### ....# .###.
 . . . . . #|.. .. .. .. .# #.|. # . . # .|# # # # . #|###. ...# .##. .#.. .... .#..|... ... .#. ### .#. ...|... ... ... ### ... ...
 ##..# ##.#. ..#.. ..#.. .#.## #..##|...# ..#. ..#. .#.. .#.. #...|# # . . . .|.# #. #. #. #. .#|#. .# .# .# .# #.|... #.# .#. #.# ... ...
@@ -803,7 +803,7 @@ def flat(g, c):
     return n
 
 
-def field(w=520, h=300):
+def field(w=520, h=300, bats=True):
     g = Grid(w, h)
     horizon = int(h * .64)
     sky(g, horizon, w // 2, 62, "aoorrwwvvnnnk")
@@ -839,7 +839,7 @@ def field(w=520, h=300):
         if y:
             for i in range((x * 7919) % 5):
                 g.set(x + (i > 2), y - i, "k")
-    for name, x, y in ((0, .36, .24), (1, .44, .14), (2, .61, .2), (0, .69, .3)):
+    for name, x, y in ((0, .36, .24), (1, .44, .14), (2, .61, .2), (0, .69, .3)) if bats else ():
         g.stamp(["".join(flat(SPRITES["bat"][name], "k").px.get((a, b), ".") for a in range(16)) for b in range(10)], int(w * x), int(h * y))
     return g
 
@@ -924,6 +924,77 @@ def svg(g, size, body, clip):
     return "\n".join(out + ["</g></svg>", ""])
 
 
+def icon_png(path, g, size=1024, body=832, clip=186):
+    """The icon with its rounded corners cut and smoothed."""
+    cell, off = body // g.w, (size - body) // 2
+
+    def at(x, y):
+        bx, by = x - off, y - off
+        if not (0 <= bx < body and 0 <= by < body):
+            return (0, 0, 0, 0)
+        dx = max(clip - bx - .5, bx + .5 - body + clip, 0)
+        dy = max(clip - by - .5, by + .5 - body + clip, 0)
+        edge = clip - math.hypot(dx, dy) + .5
+        return (*RGB[g.px[bx // cell, by // cell]], int(255 * min(1, max(0, edge))))
+    png(path, size, size, at)
+
+
+def put(g, src, x, y):
+    """Places a sprite by its centre bottom."""
+    for (a, b), c in src.px.items():
+        g.set(x - src.w // 2 + a, y - src.h + b, c)
+
+
+def label(g, msg, x, y, c="c"):
+    w = sum((len(FONT[ch][0]) if ch in FONT else 2) + 1 for ch in msg.upper()) - 1
+    write(g, msg, x - w // 2, y, c)
+
+
+def brand(d):
+    d.mkdir(parents=True, exist_ok=True)
+    icon_png(d / "icon-1024.png", icon())
+    word = wordmark()
+    png(d / "wordmark.png", word.w, word.h, look(word), 12)
+
+    card = field(427, 214, bats=False)
+    big = Grid(word.w * 2, word.h * 2)
+    big.px = {(x * 2 + a, y * 2 + b): c for (x, y), c in word.px.items() for a in (0, 1) for b in (0, 1)}
+    put(card, big, 213, 74)
+    for n, f, x in (("bones", 0, 78), ("ghoul", 1, 104), ("brute", 0, 136), ("witch", 1, 182), ("mage", 0, 213), ("knight", 2, 244), ("brute", 1, 292), ("ghoul", 0, 322), ("bones", 1, 347)):
+        put(card, SPRITES[n][f], x, 204)
+    png(d / "social.png", card.w, card.h, look(card), 3)
+
+    cast = Grid(320, 152)
+    cast.poly([(0, 0), (320, 0), (320, 152), (0, 152)], "n")
+    for i, n in enumerate(("mage", "knight", "witch")):
+        put(cast, SPRITES[n][0], 40 + i * 48, 44)
+        label(cast, n, 40 + i * 48, 50)
+    for i, n in enumerate(("bat", "ghoul", "bones", "brute")):
+        put(cast, SPRITES[n][0], 30 + i * 36, 118)
+        label(cast, n, 30 + i * 36, 126, "T")
+    put(cast, SPRITES["elite"][0], 200, 118)
+    label(cast, "Lantern Jack", 200, 126, "a")
+    put(cast, SPRITES["warden"][0], 276, 118)
+    label(cast, "The Warden", 276, 126, "l")
+    for i, n in enumerate(("gem", "gem_big", "gem_huge", "heart", "magnet", "bomb", "chest", "coin")):
+        put(cast, SPRITES[n][0], 176 + i * 18, 44)
+    png(d / "cast.png", cast.w, cast.h, look(cast), 4)
+
+    ramps = ["knvVl", "wroay", "c", "mgGM", "bBqi", "hHtp", "sST"]
+    names = ["Night", "Sundown", "Lamp", "Moss", "Water", "Skin", "Bone"]
+    pal = Grid(250, 12 + 26 * len(ramps))
+    pal.poly([(0, 0), (pal.w, 0), (pal.w, pal.h), (0, pal.h)], "k")
+    for r, ramp in enumerate(ramps):
+        y = 10 + r * 26
+        write(pal, names[r], 8, y + 6, "c")
+        for i, c in enumerate(ramp):
+            x = 54 + i * 39
+            pal.poly([(x - 1, y - 1), (x + 37, y - 1), (x + 37, y + 11), (x - 1, y + 11)], "v")
+            pal.poly([(x, y), (x + 36, y), (x + 36, y + 10), (x, y + 10)], c)
+            write(pal, PAL[c], x, y + 13, "T")
+    png(d / "palette.png", pal.w, pal.h, look(pal), 4)
+
+
 def main():
     where, px, h = pack(SPRITES)
     # The bottom half is the same sheet in one flat colour, for the hit flash.
@@ -961,6 +1032,8 @@ def main():
     out += [f'\t"{k}": Color("{v}"),' for k, v in PAL.items()]
     (ROOT / "scripts/atlas.gd").write_text("\n".join(out + ["}", ""]))
 
+    if "--brand" in sys.argv:
+        brand(ROOT / "docs/brand")
     if "--preview" in sys.argv:
         d = Path(sys.argv[sys.argv.index("--preview") + 1])
         bg = (52, 38, 84, 255)

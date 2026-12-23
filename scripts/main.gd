@@ -39,8 +39,9 @@ var buttons: Array[Dictionary] = []
 
 func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
-	if "--check" in args:
-		get_tree().quit(Check.new().run())
+	var part := args.find("--check")
+	if part >= 0:
+		get_tree().quit(Check.new().run(args[part + 1] if args.size() > part + 1 else ""))
 		return
 	ground_mat.shader = preload("res://art/ground.gdshader")
 	ground_mat.set_shader_parameter("tile", preload("res://art/ground.png"))

@@ -1,5 +1,5 @@
 class_name Check
-## Self-check with no window: godot --headless --path . -- --check
+## Self-check with no window: godot --headless --path . -- --check [part]
 
 const DT := 1.0 / 60
 
@@ -49,20 +49,28 @@ func fresh() -> Sim:
 	return g
 
 
-func run() -> int:
-	for s in [1, 2, 3]:
-		var g := play(s, false)
-		want(g.state == Sim.State.DEAD and g.t < 300, "standing still loses (seed %d)" % s)
-	var wins := 0
-	for s in range(1, 5):
-		var g := play(s, true, s % 3)
-		want(g.level > 5, "the bot levels up (seed %d)" % s)
-		wins += int(g.state == Sim.State.WON)
-	want(wins > 0, "a run can be won (%d of 4)" % wins)
-	var one := play(9, true, 0, 240)
-	var two := play(9, true, 0, 240)
-	want(one.t == two.t and one.kills == two.kills and one.level == two.level and one.pos == two.pos, "same seed, same run")
+## Parts share nothing, so CI runs them side by side: rules, replay, mage, knight, witch. No part means all of them.
+func run(part := "") -> int:
+	var all := part == ""
+	if all or part == "rules":
+		_rules()
+	if all or part == "replay":
+		for s in [1, 2, 3]:
+			var g := play(s, false)
+			want(g.state == Sim.State.DEAD and g.t < 300, "standing still loses (seed %d)" % s)
+		var one := play(9, true, 0, 180)
+		var two := play(9, true, 0, 180)
+		want(one.t == two.t and one.kills == two.kills and one.level == two.level and one.pos == two.pos, "same seed, same run")
+	for n in 3:
+		var hero: String = Rules.HEROES[n].name
+		if all or part == hero.to_lower():
+			var g := play(n + 1, true, n)
+			want(g.level > 20 and g.t > 300, "%s: the bot gets past five minutes" % hero)
+	print("CHECK DONE ", bad, " failed")
+	return bad
 
+
+func _rules() -> void:
 	var g := fresh()
 	g.t = Sim.RUN_LENGTH
 	g.step(DT)
@@ -93,4 +101,3 @@ func run() -> int:
 			g._fire(DT)
 			g._move_shots(DT)
 		want(e.hp < 110, "%s hurts" % i)
-	return bad

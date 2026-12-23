@@ -10,11 +10,15 @@ jobs:
       - run: sh tools/godot_ci.sh 2>&1 | tee import.log; if grep -E "SCRIPT ERROR|Parse Error" import.log; then exit 1; fi
       - name: Art on disk matches the script that draws it
         run: python3 tools/art.py && git diff --exit-code -- scripts/atlas.gd icon.svg
-      - name: Play it with no window
+      - name: Play it with no window, one process a part
         run: |
-          ./godot-bin --headless --path . -- --check 2>&1 | tee check.log
-          if grep -E "FAIL|SCRIPT ERROR" check.log; then exit 1; fi
-          grep -q "same seed, same run" check.log
+          for part in rules replay mage knight witch; do
+            ./godot-bin --headless --path . -- --check $part > check-$part.log 2>&1 &
+          done
+          wait
+          cat check-*.log
+          if grep -hE "^FAIL|SCRIPT ERROR" check-*.log; then exit 1; fi
+          test "$(grep -h "CHECK DONE 0 failed" check-*.log | wc -l)" -eq 5
   shots:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
