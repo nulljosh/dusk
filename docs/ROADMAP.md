@@ -6,6 +6,7 @@ Steps, not dates. Each number is one thing a player would notice, shipped and ch
 ## 1: The first night, finished
 Done when a stranger can download it, play a run with a pad or keys, hear it, and want another.
 - [x] Sounds for every hit, gem, level, bite, death and pickup, made by us
+- [x] A splash screen, a main menu and a lesson you play
 - [x] Game pad for everything, menus included
 - [x] Settings: music, sound, shake, full screen
 - [x] The Warden fights: a charge, a ring of sparks and a call for help, each with a clear warning

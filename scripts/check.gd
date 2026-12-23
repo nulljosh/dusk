@@ -177,6 +177,30 @@ func _rules() -> void:
 	g.step(DT)
 	want(g.boss != null, "and the boss comes back")
 
+	g = fresh()
+	g.hero = Lesson.HERO
+	g.start(1)
+	var class_one := Lesson.new()
+	class_one.start(g)
+	var over := false
+	for n in 60 * 90:
+		var to := Vector2(300, 0)
+		if class_one.at == 1 and not g.enemies.is_empty():
+			to = g.enemies[0].pos
+		elif class_one.at == 2 and not g.gems.is_empty():
+			to = g.gems[0].pos
+		elif class_one.at == 4 and not g.kegs.is_empty():
+			to = g.kegs[0].pos
+		g.dir = (to - g.pos).normalized()
+		if g.state == Sim.State.LEVEL_UP:
+			g.pick(0)
+		else:
+			g.step(DT)
+		if class_one.step(g, DT):
+			over = true
+			break
+	want(over and g.t < 60, "the lesson can be finished inside a minute (%s)" % Rules.stamp(g.t))
+
 	for i in ["bolt", "blades", "aura", "nova", "boomerang", "flare"]:
 		g = fresh()
 		g.levels = {i: 1}

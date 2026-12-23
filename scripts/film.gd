@@ -113,6 +113,19 @@ func shots(m: Node2D, dir: String) -> void:
 	main.view = main.get_viewport_rect().size
 	main.filming = false
 	main.set_process(false)
+	for t in [0.7, 1.9]:
+		main.splash_t = t
+		await snap(dir + "/splash_%d.png" % (t * 10))
+	main.screen = "main"
+	await snap(dir + "/menu.png")
+	main.teach()
+	main.lesson.moved = 9.0
+	for i in 40:
+		main.sim.step(DT)
+		main.lesson.step(main.sim, DT)
+	await snap(dir + "/lesson.png")
+	main.to_main()
+	main.screen = "hero"
 	main.save.set_value("dusk", "coins", 135)
 	main.save.set_value("dusk", "best", 512)
 	main.save.set_value("dusk", "perk_health", 2)

@@ -10,7 +10,7 @@ config/icon="res://icon.svg"
 config/use_custom_user_dir=true
 config/custom_user_dir_name="Dusk"
 boot_splash/show_image=false
-boot_splash/bg_color=Color(0.078, 0.063, 0.122, 1)
+boot_splash/bg_color=Color(0.102, 0.063, 0.188, 1)
 
 [debug]
 

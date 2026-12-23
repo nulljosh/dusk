@@ -26,7 +26,7 @@ const HEROES := [
 ## Where a run happens. tough: enemy health. cast: the first enemies, then three that join later, the last one heavy.
 const FIELDS := [
 	{name = "The Field", tough = 1.0, cast = ["bat", "ghoul", "bones", "brute"], flock = "bat", elite = "elite", boss = "warden", boss_name = "The Warden", help = "bones", plans = ["charge", "ring", "call"]},
-	{name = "The Marsh", tough = 1.3, cast = ["croaker", "wisp", "mudling", "snag"], flock = "wisp", elite = "toad", boss = "ferryman", boss_name = "The Ferryman", help = "croaker", plans = ["charge", "spiral", "drag", "call"]},
+	{name = "The Marsh", tough = 1.12, cast = ["croaker", "wisp", "mudling", "snag"], flock = "wisp", elite = "toad", boss = "ferryman", boss_name = "The Ferryman", help = "croaker", plans = ["charge", "spiral", "drag", "call"]},
 ]
 
 ## In the order you are likely to meet them.

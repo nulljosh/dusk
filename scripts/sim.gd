@@ -126,6 +126,7 @@ var bigs: Array[Enemy] = []
 ## What just happened, for sparks, shakes and sounds. main.gd empties it.
 var events: Array[Dictionary] = []
 var quiet := false
+var lesson := false  # the tutorial: nothing spawns by itself and you cannot die
 
 var max_hp: float:
 	get: return 100.0 + 20.0 * lv("heart") + 10.0 * perk("health")
@@ -213,6 +214,7 @@ func start(run_seed: int) -> void:
 	dawns = 0
 	spiral = 0.0
 	drag = 0.0
+	lesson = false
 	state = State.PLAYING
 
 
@@ -222,7 +224,8 @@ func step(dt: float) -> void:
 	if dir.x != 0:
 		facing = -1 if dir.x < 0 else 1
 	hp = minf(max_hp, hp + 0.35 * lv("heart") * dt)
-	_spawn(dt)
+	if not lesson:
+		_spawn(dt)
 	_move_enemies(dt)
 	_boss(dt)
 	_fire(dt)
@@ -230,6 +233,8 @@ func step(dt: float) -> void:
 	_kegs(dt)
 	_reap()
 	_collect(dt)
+	if lesson:
+		hp = maxf(hp, 30)
 	if state != State.PLAYING:
 		return  # the Warden fell this frame, a win stands even at 0 health
 	if hp <= 0:

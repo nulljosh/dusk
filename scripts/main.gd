@@ -18,6 +18,7 @@ const PROP_ODDS := [["tuft", "tuft", "tuft", "tuft2", "tuft2", "tuft2", "flower"
 const STAIN := {bat = "v", ghoul = "g", bones = "T", brute = "w", elite = "o", warden = "V", croaker = "g",
 	wisp = "B", mudling = "h", mudlet = "h", snag = "m", toad = "g", ferryman = "b"}
 const MARKS := 260
+const SPLASH := 3.4  # seconds. Any key skips it
 const LOG := "user://runs.log"
 const SHADOW := {bat = "shadow_s", ghoul = "shadow_s", bones = "shadow_s", brute = "shadow_m", elite = "shadow_l", warden = "shadow_xl",
 	croaker = "shadow_s", wisp = "shadow_s", mudling = "shadow_m", mudlet = "shadow_s", snag = "shadow_m", toad = "shadow_l", ferryman = "shadow_xl"}
@@ -50,6 +51,9 @@ var buttons: Array[Dictionary] = []
 var focus := -1  # the button the pad or arrows are on, -1 while the mouse leads
 var settings := false
 var almanac := false
+var screen := "splash"  # while no run is on: splash, main or hero
+var splash_t := 0.0
+var lesson: Lesson
 var paid := 0  # coins already banked this run, when you stay past dawn
 var marks: Array[Dictionary] = []  # what the dead leave on the ground
 var mark_turn := 0
@@ -156,6 +160,8 @@ func _process(dt: float) -> void:
 			if slow > 0:
 				dt *= 0.25
 			advance(minf(dt, 0.05))
+		if lesson != null and sim.state in [Sim.State.PLAYING, Sim.State.LEVEL_UP] and lesson.step(sim, dt):
+			end_lesson()
 	animate(dt)
 
 
@@ -228,6 +234,10 @@ func animate(dt: float) -> void:
 	for e in sim.events:
 		_react(e)
 	sim.events.clear()
+	if screen == "splash":
+		splash_t += dt
+		if splash_t > SPLASH:
+			screen = "main"
 	if sim.state == Sim.State.PLAYING:
 		_prints()
 	if sim.state != Sim.State.PAUSED:
@@ -387,6 +397,8 @@ func press(key: Key) -> void:
 	elif key == KEY_F:
 		put("full", 1 - num("full"))
 		_apply()
+	elif sim.state == Sim.State.TITLE and screen == "splash":
+		screen = "main"
 	elif almanac:
 		if key == KEY_TAB:
 			page = 1 - page
@@ -404,6 +416,18 @@ func press(key: Key) -> void:
 				put("muted", 0)
 			_apply()
 			sound.play("click", clock)
+	elif sim.state == Sim.State.TITLE and screen == "main" and key not in [KEY_O, KEY_B]:
+		if key == KEY_T or key in [KEY_SPACE, KEY_ENTER] and num("taught") == 0:
+			teach()
+		elif key in [KEY_SPACE, KEY_ENTER]:
+			screen = "hero"
+			focus = -1
+		elif key == KEY_Q:
+			get_tree().quit()
+	elif menu and key == KEY_ESCAPE or sim.state == Sim.State.PAUSED and key == KEY_Q:
+		to_main()
+	elif lesson != null and key == KEY_TAB:
+		end_lesson()
 	elif menu and key == KEY_O:
 		settings = true
 		focus = -1
@@ -441,6 +465,34 @@ func press(key: Key) -> void:
 		pause(true)
 	elif sim.state == Sim.State.PAUSED and key in [KEY_P, KEY_ESCAPE, KEY_SPACE]:
 		pause(false)
+
+
+func to_main() -> void:
+	sim.state = Sim.State.TITLE
+	sim.hero = num("hero")
+	lesson = null
+	screen = "main"
+	focus = -1
+	music.stream_paused = false
+
+
+func teach() -> void:
+	new_run()
+	tally.clear()
+	focus = -1
+	sim.perks = {}
+	sim.field = 0
+	sim.hero = Lesson.HERO
+	sim.start(1)
+	last_print = Vector2.ZERO
+	lesson = Lesson.new()
+	lesson.start(sim)
+
+
+func end_lesson() -> void:
+	put("taught", 1)
+	to_main()
+	screen = "hero"
 
 
 ## The Marsh and the Ranger open when the Warden falls.
@@ -699,6 +751,9 @@ func button(r: Rect2, key: Key) -> bool:
 func _draw_hud() -> void:
 	buttons.clear()
 	var mid := view / 2
+	if sim.state == Sim.State.TITLE and screen == "splash" and not filming:
+		_splash()
+		return
 	if sim.state == Sim.State.TITLE:
 		var scene: Texture2D = TITLE_MARSH if num("field") == 1 or (filming and sim.field == 1) else TITLE
 		var art := scene.get_size() * maxf(S, ceilf(maxf(view.x / scene.get_width(), view.y / scene.get_height())))
@@ -707,6 +762,8 @@ func _draw_hud() -> void:
 		hud.draw_texture_rect(WORDMARK, Rect2(Vector2(mid.x - word.x / 2, mid.y - 350).round(), word), false)
 		if filming:
 			words("Survive ten minutes. Then kill %s." % String(Rules.FIELDS[sim.field].boss_name).replace("The", "the"), Vector2(mid.x, mid.y + 180), 3)
+		elif screen == "main" and not settings and not almanac:
+			_main_menu()
 		else:
 			_menu()
 		_caption()
@@ -770,6 +827,8 @@ func _draw_hud() -> void:
 			var go := Rect2(mid.x - 150, mid.y + 90, 300, 54)
 			panel(go, Atlas.PAL.c if button(go, KEY_SPACE) else Atlas.PAL.y, Atlas.PAL.w)
 			words("Space to go on", go.get_center() - Vector2(0, 9), 3)
+			var leave := Rect2(mid.x - 110, mid.y + 159, 220, 26)
+			words("Q for the main menu", Vector2(mid.x, mid.y + 166), 2, Atlas.PAL.c if button(leave, KEY_Q) else Atlas.PAL.l)
 		Sim.State.DEAD, Sim.State.WON:
 			var won := sim.state == Sim.State.WON
 			_dim(0.45 if won else 0.62)
@@ -784,6 +843,8 @@ func _draw_hud() -> void:
 					var on := Rect2(mid.x - 210, mid.y - 189, 420, 39)
 					panel(on, Atlas.PAL.c if button(on, KEY_E) else Atlas.PAL.a, Atlas.PAL.v)
 					words("E to stay out past dawn", on.get_center() - Vector2(0, 9), 3, Atlas.PAL.y)
+	if lesson != null and sim.state in [Sim.State.PLAYING, Sim.State.LEVEL_UP]:
+		_lesson_line()
 	_caption()
 
 
@@ -832,6 +893,51 @@ func _wrap(msg: String, w: float, k: float) -> Array[String]:
 		else:
 			out[-1] = next
 	return out
+
+
+## Our name in the dark, then the sun comes up behind the title.
+func _splash() -> void:
+	buttons.append({rect = Rect2(Vector2.ZERO, view), key = KEY_SPACE})
+	var mid := view / 2
+	hud.draw_rect(Rect2(Vector2.ZERO, view), Atlas.PAL.k)
+	if splash_t < 1.3:
+		var k := clampf(minf(splash_t / 0.35, (1.3 - splash_t) / 0.3), 0, 1)
+		icon("icon_aura", mid - Vector2(0, 45), 6, Color(1, 1, 1, k))
+		words("Jaybulb", mid + Vector2(0, 21), 5, Color(Atlas.PAL.c, k))
+		return
+	var k := clampf((splash_t - 1.3) / 1.1, 0, 1)
+	var ease_out := 1 - pow(1 - k, 3)
+	var art := TITLE.get_size() * maxf(S, ceilf(maxf(view.x / TITLE.get_width(), view.y / TITLE.get_height())))
+	hud.draw_texture_rect(TITLE, Rect2(((view - art) / 2).round(), art), false, Color(1, 1, 1, ceilf(k * 6) / 6))
+	var word := WORDMARK.get_size() * 6
+	var y := lerpf(-word.y, mid.y - 350, ease_out)
+	hud.draw_texture_rect(WORDMARK, Rect2(Vector2(roundf((mid.x - word.x / 2) / 6) * 6, roundf(y / 6) * 6), word), false)
+
+
+func _main_menu() -> void:
+	var mid := view / 2
+	var first := num("taught") == 0
+	var rows := [[KEY_SPACE, "Play"], [KEY_T, "How to play"], [KEY_B, "Almanac"], [KEY_O, "Settings"], [KEY_Q, "Quit"]]
+	for n in rows.size():
+		var r := Rect2(mid.x - 165, mid.y - 111 + n * 69, 330, 54)
+		var hot := button(r, rows[n][0])
+		panel(r, Atlas.PAL.c if hot else Atlas.PAL.y if n == 0 else Atlas.PAL.V, Atlas.PAL.w if n == 0 else Atlas.PAL.v if hot else Atlas.PAL.n)
+		words(rows[n][1], r.get_center() - Vector2(0, 9), 3, Atlas.PAL.y if hot else Atlas.PAL.c)
+	var note := "Your first time starts with a one minute lesson" if first else "Best %s   %d coins" % [Rules.stamp(num("best")), num("coins")]
+	words(note, Vector2(mid.x, mid.y + 246), 2, Atlas.PAL.T)
+	words("v" + str(ProjectSettings.get_setting("application/config/version")), Vector2(view.x - 21, view.y - 30), 2, Atlas.PAL.l, 1)
+
+
+func _lesson_line() -> void:
+	var msg: String = Lesson.LINES[lesson.at]
+	var wide := width(msg, 3) + 60
+	var box := Rect2(view.x / 2 - wide / 2, view.y - 150, wide, 75)
+	panel(box, Atlas.PAL.y)
+	words(msg, Vector2(view.x / 2, box.position.y + 18), 3)
+	for i in Lesson.LINES.size():
+		hud.draw_rect(Rect2(view.x / 2 - 51 + i * 18, box.position.y + 51, 12, 6), Atlas.PAL.a if i < lesson.at else Atlas.PAL.c if i == lesson.at else Atlas.PAL.v)
+	var skip := Rect2(view.x / 2 - 90, view.y - 66, 180, 26)
+	words("Tab to skip", Vector2(view.x / 2, view.y - 57), 2, Atlas.PAL.c if button(skip, KEY_TAB) else Atlas.PAL.l)
 
 
 ## Pick a hero, spend coins, start. Shared by the title and the end screens.
@@ -886,8 +992,8 @@ func _menu() -> void:
 	panel(go, Atlas.PAL.c if button(go, KEY_SPACE) else Atlas.PAL.y, Atlas.PAL.w)
 	words("Space to start", go.get_center() - Vector2(0, 9), 3)
 	words("WASD, arrows or a pad to move. You attack on your own.", Vector2(mid.x, top + 402), 2, Atlas.PAL.T)
-	for side: Array in [[-1, KEY_O, "O for settings"], [1, KEY_B, "B for the almanac"]]:
-		var more := Rect2(mid.x + side[0] * 130 - 110, top + 420, 220, 26)
+	for side: Array in [[-1, KEY_ESCAPE, "Esc for the menu"], [0, KEY_O, "O for settings"], [1, KEY_B, "B for the almanac"]]:
+		var more := Rect2(mid.x + side[0] * 204 - 100, top + 420, 200, 26)
 		words(side[2], Vector2(more.get_center().x, top + 427), 2, Atlas.PAL.c if button(more, side[1]) else Atlas.PAL.l)
 
 
