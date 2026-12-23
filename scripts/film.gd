@@ -158,9 +158,11 @@ func shots(m: Node2D, dir: String) -> void:
 	main.get_tree().quit()
 
 
-## One step for a bot that cannot die.
+## One step for a bot that cannot die, against a Warden that cannot either.
 func _nudge(g: Sim) -> void:
 	g.hp = g.max_hp
+	if g.warden != null:
+		g.warden.hp = maxf(g.warden.hp, g.warden_full() * 0.6)
 	if g.state == Sim.State.DEAD:
 		g.state = Sim.State.PLAYING
 	g.bot(true)
@@ -170,7 +172,10 @@ func _nudge(g: Sim) -> void:
 
 func snap(path: String) -> void:
 	main.animate(DT)
-	await RenderingServer.frame_post_draw
-	await RenderingServer.frame_post_draw
-	main.get_viewport().get_texture().get_image().save_png(path)
+	if DisplayServer.get_name() == "headless":
+		await frame()  # nothing is ever drawn with no window, so only the steps get tested
+	else:
+		await RenderingServer.frame_post_draw
+		await RenderingServer.frame_post_draw
+		main.get_viewport().get_texture().get_image().save_png(path)
 	print("shot ", path.get_file(), " at ", Rules.stamp(main.sim.t))
