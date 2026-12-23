@@ -3,6 +3,16 @@ extends RefCounted
 ## The bot plays one winning run on camera. Run with --write-movie so every frame is saved at a steady 60.
 
 const DT := 1.0 / 60
+## Clock, hero, level, build, and for the Warden the attack to show.
+const SCENES := [
+	[20.0, 0, 3, {bolt = 2}],
+	[110.0, 1, 12, {blades = 3, bolt = 2, boots = 1}],
+	[240.0, 2, 24, {aura = 4, bolt = 3, nova = 2, heart = 2}],
+	[420.0, 0, 42, {bolt = 6, haste = 3, aura = 5, nova = 4, blades = 3, might = 2}],
+	[560.0, 1, 58, {blades = 6, boots = 4, bolt = 6, haste = 5, nova = 5, aura = 4, might = 3}],
+	[626.0, 0, 64, {bolt = 6, haste = 5, blades = 5, aura = 3, heart = 3}, "ring"],
+	[627.0, 2, 64, {aura = 6, heart = 5, nova = 5, bolt = 4}, "charge"],
+]
 
 var main: Node2D
 var ticks := 0
@@ -95,16 +105,35 @@ func shots(m: Node2D, dir: String) -> void:
 	main.save.set_value("dusk", "best", 512)
 	main.save.set_value("dusk", "perk_health", 2)
 	await snap(dir + "/title.png")
-	var g := _start(3, 0)
-	main.sim = g
-	# The bot is kept alive so every hour of the night gets a picture.
-	for t: float in [20.0, 110.0, 240.0, 420.0, 560.0, 606.0]:
-		while g.t < t and g.state != Sim.State.WON:
+	main.settings = true
+	await snap(dir + "/settings.png")
+	main.settings = false
+	var g: Sim
+	for n in SCENES.size():
+		var scene: Array = SCENES[n]
+		var t: float = scene[0]
+		g = _start(n + 1, scene[1])
+		# Start a little early with a likely build, and let the crowd arrive. The bot cannot die here.
+		g.t = maxf(0, t - 25)
+		g.elites = int(g.t / 120)
+		g.level = scene[2]
+		g.levels = scene[3].duplicate()
+		main.sim = g
+		main.fx.clear()
+		while g.t < t:
 			_nudge(g)
+		if t > Sim.RUN_LENGTH:
+			g.warden.pos = g.pos + Vector2(250, -60)
+			g.warden.hp = g.warden_full() * 0.7
+			g.plan = scene[4]
+			g.plan_t = 0.4
+			g.plan_dir = (g.pos - g.warden.pos).normalized()
+			if scene[4] == "ring":
+				g.plan_t = 0.05
 		while g.state == Sim.State.LEVEL_UP:
 			g.bot(true)
 		g.quiet = false
-		for i in 12:
+		for i in 20 if t > Sim.RUN_LENGTH else 12:
 			_nudge(g)
 			main.animate(DT)
 		g.quiet = true

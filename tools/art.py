@@ -506,6 +506,25 @@ SPRITES["bolt"] = turns(text("""
     ...aycccy
     .....yyya
 """))
+SPRITES["ember"] = [text(r) for r in ("""
+    ..kkkk..
+    .krrrrk.
+    krrllrrk
+    krlcclrk
+    krlcclrk
+    krrllrrk
+    .krrrrk.
+    ..kkkk..
+""", """
+    ..kkkk..
+    .kwrrwk.
+    kwrrrrwk
+    krrllrrk
+    krrllrrk
+    kwrrrrwk
+    .kwrrwk.
+    ..kkkk..
+""")]
 SPRITES["spark"] = [text("""
     ..oo...
     .oaao..

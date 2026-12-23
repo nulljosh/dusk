@@ -9,6 +9,8 @@ const LETTERS := preload("res://art/font.png")
 const TITLE := preload("res://art/title.png")
 const WORDMARK := preload("res://art/wordmark.png")
 const SAVE := "user://save.cfg"
+const SETTINGS := {music = "Music", sound = "Sounds", shake = "Screen shake", full = "Full screen"}
+const DEFAULTS := {music = 4, sound = 4, shake = 1}
 const HERO_ART := ["mage", "knight", "witch"]
 const PROP_ODDS := ["tuft", "tuft", "tuft", "tuft2", "tuft2", "tuft2", "flower", "flower", "flower2", "pebble", "pebble", "pebble", "shroom", "stone", "stone", "grave", "cross", "stump", "bone", "slab", "slab", "fence"]
 const SHADOW := {bat = "shadow_s", ghoul = "shadow_s", bones = "shadow_s", brute = "shadow_m", elite = "shadow_l", warden = "shadow_xl"}
@@ -16,6 +18,7 @@ const SHADOW := {bat = "shadow_s", ghoul = "shadow_s", bones = "shadow_s", brute
 var sim := Sim.new()
 var save := ConfigFile.new()
 var music := AudioStreamPlayer.new()
+var sound := Sound.new()
 var ground := Node2D.new()
 var props := Node2D.new()
 var stage := Node2D.new()
@@ -35,6 +38,8 @@ var glare := 0.0
 var walked := 0.0
 var dawn := 0.0
 var buttons: Array[Dictionary] = []
+var focus := -1  # the button the pad or arrows are on, -1 while the mouse leads
+var settings := false
 
 
 func _ready() -> void:
@@ -58,6 +63,7 @@ func _ready() -> void:
 	song.loop = true
 	music.stream = song
 	add_child(music)
+	add_child(sound)
 
 	var film := args.find("--film")
 	var shots := args.find("--shots")
@@ -70,7 +76,7 @@ func _ready() -> void:
 			get_window().size = Vector2i(view * k)
 			get_window().move_to_center()
 		get_window().min_size = Vector2i(Vector2(800, 520) * k)
-	music.volume_db = -80.0 if num("muted") and not filming else -6.0
+	_apply()
 	music.play()
 	if film >= 0:
 		Film.new().play(self, args[film + 1])
@@ -79,7 +85,19 @@ func _ready() -> void:
 
 
 func num(key: String) -> int:
-	return save.get_value("dusk", key, 0)
+	return save.get_value("dusk", key, DEFAULTS.get(key, 0))
+
+
+## Puts the saved settings to work.
+func _apply() -> void:
+	var loud := 0.0 if num("muted") else num("music") / 5.0
+	music.volume_db = linear_to_db(maxf(loud * 0.6, 0.0001))
+	sound.level = 0.0 if num("muted") else num("sound") / 5.0
+	if not filming and DisplayServer.get_name() != "headless":
+		var want := DisplayServer.WINDOW_MODE_FULLSCREEN if num("full") else DisplayServer.WINDOW_MODE_WINDOWED
+		var now := DisplayServer.window_get_mode()
+		if (now == DisplayServer.WINDOW_MODE_FULLSCREEN) != (want == DisplayServer.WINDOW_MODE_FULLSCREEN):
+			DisplayServer.window_set_mode(want)
 
 
 func put(key: String, v: int) -> void:
@@ -147,7 +165,7 @@ func animate(dt: float) -> void:
 
 
 func camera() -> Vector2:
-	var jolt := Vector2(sin(clock * 71), cos(clock * 53)) * shake * 9
+	var jolt := Vector2(sin(clock * 71), cos(clock * 53)) * shake * 9 * num("shake")
 	return ((sim.pos - view / 2 + jolt) / S).round() * S
 
 
@@ -157,6 +175,10 @@ func puff(what: String, at: Vector2, life: float, vel := Vector2.ZERO, colour :=
 
 
 func _react(e: Dictionary) -> void:
+	var noise: String = e.extra if e.what == "take" else e.what
+	if e.what == "pick" and sim.lv(e.extra) == 6:
+		noise = "evolve"
+	sound.play(noise, clock)
 	match e.what:
 		"die":
 			puff(e.extra, e.pos, 0.09, Vector2.ZERO, Color.WHITE, 0.7)
@@ -187,8 +209,23 @@ func _react(e: Dictionary) -> void:
 func _unhandled_input(e: InputEvent) -> void:
 	if filming:
 		return
-	if e is InputEventKey and e.pressed and not e.echo:
-		press(e.physical_keycode)
+	if e is InputEventMouseMotion:
+		focus = -1
+	var in_menu := sim.state != Sim.State.PLAYING
+	for way: Array in [["ui_left", Vector2.LEFT], ["ui_right", Vector2.RIGHT], ["ui_up", Vector2.UP], ["ui_down", Vector2.DOWN]]:
+		if in_menu and e.is_action_pressed(way[0]):
+			_move_focus(way[1])
+			return
+	if e is InputEventJoypadButton and e.pressed:
+		if e.button_index == JOY_BUTTON_START:
+			press(KEY_SPACE if sim.state != Sim.State.PLAYING else KEY_ESCAPE)
+		elif e.button_index == JOY_BUTTON_B:
+			press(KEY_ESCAPE)
+		elif e.button_index == JOY_BUTTON_A and in_menu:
+			press(buttons[focus].key if focus >= 0 and focus < buttons.size() else KEY_SPACE)
+	elif e is InputEventKey and e.pressed and not e.echo:
+		var on_button: bool = e.physical_keycode == KEY_ENTER and focus >= 0 and focus < buttons.size()
+		press(buttons[focus].key if on_button else e.physical_keycode)
 	elif e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
 		for b in buttons:
 			if b.rect.has_point(e.position):
@@ -196,12 +233,50 @@ func _unhandled_input(e: InputEvent) -> void:
 				return
 
 
+## To the nearest button that way. The first press lands on the first button.
+func _move_focus(way: Vector2) -> void:
+	if buttons.is_empty():
+		return
+	sound.play("click", clock)
+	if focus < 0 or focus >= buttons.size():
+		focus = 0
+		return
+	var from: Vector2 = buttons[focus].rect.get_center()
+	var best := INF
+	var to := focus
+	for i in buttons.size():
+		var gap: Vector2 = buttons[i].rect.get_center() - from
+		var ahead := gap.dot(way)
+		var cost := ahead + 2.5 * absf(gap.dot(way.orthogonal()))
+		if ahead > 1 and cost < best:
+			best = cost
+			to = i
+	focus = to
+
+
 func press(key: Key) -> void:
 	var menu := sim.state in [Sim.State.TITLE, Sim.State.DEAD, Sim.State.WON]
 	var n := key - KEY_1
 	if key == KEY_M:
 		put("muted", 1 - num("muted"))
-		music.volume_db = -80.0 if num("muted") else -6.0
+		_apply()
+	elif key == KEY_F:
+		put("full", 1 - num("full"))
+		_apply()
+	elif settings or sim.state == Sim.State.PAUSED and n >= 0 and n < 4:
+		if key in [KEY_ESCAPE, KEY_O, KEY_SPACE]:
+			settings = false
+			focus = -1
+		elif n >= 0 and n < 4:
+			var id: String = SETTINGS.keys()[n]
+			put(id, (num(id) + 1) % (6 if n < 2 else 2))
+			if n < 2:
+				put("muted", 0)
+			_apply()
+			sound.play("click", clock)
+	elif menu and key == KEY_O:
+		settings = true
+		focus = -1
 	elif menu and n >= 0 and n < 3:
 		sim.hero = n
 		put("hero", n)
@@ -211,8 +286,11 @@ func press(key: Key) -> void:
 		for p: String in Rules.PERKS:
 			sim.perks[p] = num("perk_" + p)
 		fx.clear()
+		focus = -1
 		sim.start(Time.get_ticks_usec())
 	elif sim.state == Sim.State.LEVEL_UP:
+		if n >= 0 and n < sim.offers.size():
+			focus = -1
 		sim.pick(n)
 	elif sim.state == Sim.State.PLAYING and key in [KEY_P, KEY_ESCAPE]:
 		pause(true)
@@ -231,6 +309,7 @@ func buy(p: String) -> void:
 func pause(on: bool) -> void:
 	sim.state = Sim.State.PAUSED if on else Sim.State.PLAYING
 	music.stream_paused = on
+	focus = -1
 
 
 func _notification(what: int) -> void:
@@ -301,6 +380,9 @@ func _draw_stage() -> void:
 		var pace := 9.0 if e.kind.id == "bat" else 3.0 if e.kind.radius >= Sim.BIG else 5.0
 		sprite(stage, e.kind.id, int(clock * pace + e.id * 0.37), e.pos - cam, e.pos.x > sim.pos.x, e.flash > 0, tint)
 
+	_draw_warning(cam)
+	for e in sim.embers:
+		sprite(stage, "ember", int(clock * 8), e.pos - cam)
 	for i in sim.blade_count:
 		sprite(stage, "blade", int(clock * 16) + i, sim.blade_pos(i) - cam)
 	for s in sim.shots:
@@ -323,6 +405,32 @@ func _draw_stage() -> void:
 	stage.draw_rect(Rect2(bar - Vector2(S, S), Vector2(54, 12)), Atlas.PAL.k)
 	stage.draw_rect(Rect2(bar, Vector2(48, 6)), Atlas.PAL.w)
 	stage.draw_rect(Rect2(bar, Vector2(ceilf(clampf(sim.hp / sim.max_hp, 0, 1) * 16) * S, 6)), Atlas.PAL.r)
+
+
+## What the Warden is about to do, in dots on the grid: a lane, a ring, or a circle of graves opening.
+func _draw_warning(cam: Vector2) -> void:
+	if sim.warden == null or sim.plan == "":
+		return
+	stage.draw_set_transform(Vector2.ZERO)
+	var from := sim.warden.pos - cam
+	var k := 1 - sim.plan_t / Sim.WARNING
+	var colour: Color = Atlas.PAL.r if int(clock * 14) % 2 else Atlas.PAL.c
+	var dots: Array[Vector2] = []
+	match sim.plan:
+		"charge":
+			var side := sim.plan_dir.orthogonal() * 54
+			for i in int(28 * k) + 2:
+				for edge: Vector2 in [side, -side]:
+					dots.append(from + sim.plan_dir * (i * 15.0) + edge)
+		"ring":
+			for i in 32:
+				dots.append(from + Vector2.from_angle(i / 32.0 * TAU) * (70 + 60 * k))
+		"call":
+			for i in 10:
+				for j in 5:
+					dots.append(from + Vector2.from_angle(i / 10.0 * TAU) * 95 + Vector2.from_angle(j / 5.0 * TAU) * 18 * k)
+	for d in dots:
+		stage.draw_rect(Rect2((d / S).round() * S, Vector2(6, 6)), colour)
 
 
 func _draw_hero(cam: Vector2) -> void:
@@ -371,6 +479,8 @@ func icon(what: String, at: Vector2, k := S, tint := Color.WHITE) -> void:
 
 func button(r: Rect2, key: Key) -> bool:
 	buttons.append({rect = r, key = key})
+	if focus >= 0:
+		return focus == buttons.size() - 1
 	return r.has_point(get_local_mouse_position()) and not filming
 
 
@@ -404,9 +514,8 @@ func _draw_hud() -> void:
 		words(Rules.stamp(sim.t), Vector2(mid.x, 30), 5)
 	else:
 		words("The Warden", Vector2(mid.x, 30), 3, Atlas.PAL.r)
-		var full := sim.warden.kind.hp * (1 + Sim.RUN_LENGTH / 150 + Sim.RUN_LENGTH * Sim.RUN_LENGTH / 90000)
 		panel(Rect2(mid.x - 210, 57, 420, 18), Atlas.PAL.l, Atlas.PAL.k)
-		hud.draw_rect(Rect2(mid.x - 207, 60, floorf(138 * clampf(sim.warden.hp / full, 0, 1)) * S, 12), Atlas.PAL.r)
+		hud.draw_rect(Rect2(mid.x - 207, 60, floorf(138 * clampf(sim.warden.hp / sim.warden_full(), 0, 1)) * S, 12), Atlas.PAL.r)
 	words("Level %d" % sim.level, Vector2(view.x - 21, 30), 3, Atlas.PAL.q, 1)
 	words("%d kills" % sim.kills, Vector2(view.x - 21, 57), 2, Atlas.PAL.T, 1)
 	var row := 0
@@ -428,8 +537,11 @@ func _draw_hud() -> void:
 			_cards()
 		Sim.State.PAUSED:
 			_dim()
-			words("Paused", mid - Vector2(0, 45), 8)
-			words("P to go on", mid + Vector2(0, 30), 3, Atlas.PAL.T)
+			words("Paused", mid - Vector2(0, 210), 8)
+			_settings_rows(mid.y - 120)
+			var go := Rect2(mid.x - 150, mid.y + 90, 300, 54)
+			panel(go, Atlas.PAL.c if button(go, KEY_SPACE) else Atlas.PAL.y, Atlas.PAL.w)
+			words("Space to go on", go.get_center() - Vector2(0, 9), 3)
 		Sim.State.DEAD, Sim.State.WON:
 			var won := sim.state == Sim.State.WON
 			_dim(0.45 if won else 0.62)
@@ -492,6 +604,12 @@ func _wrap(msg: String, w: float, k: float) -> Array[String]:
 func _menu() -> void:
 	var mid := view / 2
 	var top := mid.y - 135
+	if settings:
+		_settings_rows(top + 60)
+		var back := Rect2(mid.x - 150, top + 270, 300, 54)
+		panel(back, Atlas.PAL.c if button(back, KEY_ESCAPE) else Atlas.PAL.y, Atlas.PAL.w)
+		words("Esc to go back", back.get_center() - Vector2(0, 9), 3)
+		return
 	for n in 3:
 		var on := n == sim.hero
 		var r := Rect2(mid.x - 255 + n * 174, top, 162, 135)
@@ -526,5 +644,25 @@ func _menu() -> void:
 	var go := Rect2(mid.x - 150, top + 330, 300, 54)
 	panel(go, Atlas.PAL.c if button(go, KEY_SPACE) else Atlas.PAL.y, Atlas.PAL.w)
 	words("Space to start", go.get_center() - Vector2(0, 9), 3)
-	words("WASD or arrows to move. You attack on your own.", Vector2(mid.x, top + 408), 2, Atlas.PAL.T)
-	words("M turns the music %s" % ("on" if num("muted") else "off"), Vector2(mid.x, top + 432), 2, Atlas.PAL.S)
+	words("WASD, arrows or a pad to move. You attack on your own.", Vector2(mid.x, top + 402), 2, Atlas.PAL.T)
+	var more := Rect2(mid.x - 120, top + 420, 240, 26)
+	words("O for settings", Vector2(mid.x, top + 427), 2, Atlas.PAL.c if button(more, KEY_O) else Atlas.PAL.l)
+
+
+func _settings_rows(top: float) -> void:
+	var box := Rect2(view.x / 2 - 210, top, 420, 180)
+	panel(box, Atlas.PAL.V)
+	var n := 0
+	for id: String in SETTINGS:
+		var r := Rect2(box.position.x + 9, top + 12 + n * 40, box.size.x - 18, 36)
+		if button(r, (KEY_1 + n) as Key):
+			hud.draw_rect(r, Atlas.PAL.v)
+		var y := r.position.y + 9
+		words("%d  %s" % [n + 1, SETTINGS[id]], Vector2(r.position.x + 12, y), 3, Atlas.PAL.c, 0)
+		if n < 2:
+			for i in 5:
+				var on := i < num(id) and not num("muted")
+				hud.draw_rect(Rect2(r.end.x - 96 + i * 18, y + 1, 12, 15), Atlas.PAL.a if on else Atlas.PAL.k)
+		else:
+			words("On" if num(id) else "Off", Vector2(r.end.x - 9, y), 3, Atlas.PAL.a if num(id) else Atlas.PAL.S, 1)
+		n += 1

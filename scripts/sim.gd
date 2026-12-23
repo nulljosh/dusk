@@ -8,6 +8,8 @@ enum State { TITLE, PLAYING, LEVEL_UP, PAUSED, DEAD, WON }
 const RUN_LENGTH := 600.0
 const ENEMY_CAP := 300
 const CELL := 40.0  # no two small enemies touch from further apart than this
+const CHARGE := 520.0  # the Warden's run, pixels a second
+const WARNING := 0.75  # seconds you get to react
 const BIG := 40.0  # radius from which an enemy skips the grid
 
 
@@ -31,6 +33,13 @@ class Shot:
 	var pierce: int
 	var life := 1.6
 	var hit := {}
+
+
+## Thrown by the Warden. Rose and lilac, never the warm light of your own shots.
+class Ember:
+	var pos: Vector2
+	var vel: Vector2
+	var life := 5.0
 
 
 class Gem:
@@ -68,6 +77,12 @@ var shots: Array[Shot] = []
 var gems: Array[Gem] = []
 var pickups: Array[Pickup] = []
 var warden: Enemy
+var embers: Array[Ember] = []
+var plan := ""  # what the Warden is about to do: charge, ring or call
+var plan_t := 0.0  # seconds until it does it
+var plan_dir := Vector2.ZERO
+var rush := 0.0  # seconds of charge left
+var rest := 3.0  # seconds until the next plan
 var elites := 0
 var made := 0
 var spin := 0.0
@@ -147,6 +162,10 @@ func start(run_seed: int) -> void:
 	pickups.clear()
 	events.clear()
 	warden = null
+	embers.clear()
+	plan = ""
+	rush = 0.0
+	rest = 3.0
 	elites = 0
 	made = 0
 	spin = 0.0
@@ -167,6 +186,7 @@ func step(dt: float) -> void:
 	hp = minf(max_hp, hp + 0.35 * lv("heart") * dt)
 	_spawn(dt)
 	_move_enemies(dt)
+	_warden(dt)
 	_fire(dt)
 	_move_shots(dt)
 	_reap()
@@ -175,6 +195,7 @@ func step(dt: float) -> void:
 		return  # the Warden fell this frame, a win stands even at 0 health
 	if hp <= 0:
 		state = State.DEAD
+		note("dead", pos)
 	elif pending > 0:
 		_offer()
 
@@ -276,7 +297,9 @@ func _move_enemies(dt: float) -> void:
 			a.drift = Vector2.ZERO
 		else:
 			var go := a.drift
-			if go == Vector2.ZERO and d > 0:
+			if a == warden and (plan != "" or rush > 0):
+				go = plan_dir * CHARGE if rush > 0 else Vector2.ZERO
+			elif go == Vector2.ZERO and d > 0:
 				go = to * (a.kind.speed * hurry / d)
 			a.pos += (go + a.push) * dt
 			a.push *= maxf(0, 1 - 9 * dt)
@@ -295,6 +318,57 @@ func _move_enemies(dt: float) -> void:
 				grid[c].append(a)
 			else:
 				grid[c] = [a]
+
+
+# --- The Warden ---
+
+## Stops, shows what is coming, then does it. Under half health it rests less.
+func _warden(dt: float) -> void:
+	for e in embers:
+		e.pos += e.vel * dt
+		e.life -= dt
+		if e.pos.distance_to(pos) < 20:
+			e.life = 0
+			hp -= 14
+			note("bite", pos)
+	embers = embers.filter(func(e: Ember) -> bool: return e.life > 0)
+	if warden == null:
+		return
+	rush -= dt
+	if rush > 0:
+		return
+	if plan == "":
+		rest -= dt
+		if rest <= 0:
+			plan = ["charge", "ring", "call"][rng.randi_range(0, 2)]
+			plan_t = WARNING
+			plan_dir = (pos - warden.pos).normalized()
+			note("warn", warden.pos, plan)
+		return
+	plan_t -= dt
+	if plan_t > 0:
+		return
+	match plan:
+		"charge":
+			rush = 0.75
+		"ring":
+			var off := rng.randf()
+			for i in 16:
+				var e := Ember.new()
+				e.pos = warden.pos
+				e.vel = Vector2.from_angle((i + off) / 16 * TAU) * 190
+				embers.append(e)
+			note("nova", warden.pos)
+		"call":
+			for i in mini(10, ENEMY_CAP - enemies.size()):
+				add("bones").pos = warden.pos + Vector2.from_angle(i / 10.0 * TAU) * 95
+			note("elite", warden.pos)
+	plan = ""
+	rest = 2.6 if warden.hp < warden_full() / 2 else 4.2
+
+
+func warden_full() -> float:
+	return Rules.KINDS["warden"].hp * (1 + RUN_LENGTH / 150 + RUN_LENGTH * RUN_LENGTH / 90000)
 
 
 # --- Weapons ---
@@ -428,6 +502,7 @@ func _reap() -> void:
 		note("die", e.pos, e.kind.id)
 		if e == warden:
 			state = State.WON
+			note("won", pos)
 			return
 		if e.kind.id == "elite":
 			drop("chest", e.pos)
@@ -562,6 +637,13 @@ func bot(steady := false) -> void:
 		var l := away.length() - e.kind.radius
 		if l < 150:
 			v += away.normalized() * (e.kind.dmg * 40 / maxf(l, 8))
+	for e in embers:
+		var away := pos - e.pos
+		if away.length() < 130:
+			v += away.normalized() * (900 / maxf(away.length(), 8))
+	if plan == "charge" or rush > 0:
+		var side := plan_dir.orthogonal()
+		v += side * (30 if side.dot(pos - warden.pos) >= 0 else -30)
 	var gem := Vector2.INF
 	for g in gems:
 		if g.pos.distance_squared_to(pos) < gem.distance_squared_to(pos):

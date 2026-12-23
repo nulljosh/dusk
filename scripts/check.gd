@@ -79,6 +79,31 @@ func _rules() -> void:
 	g.step(DT)
 	want(g.state == Sim.State.WON, "killing the Warden wins")
 
+	for p in ["charge", "ring", "call"]:
+		g = fresh()
+		g.t = Sim.RUN_LENGTH
+		g.step(DT)
+		g.warden.pos = Vector2(300, 0)
+		g.plan = p
+		g.plan_t = 0.5
+		g.plan_dir = Vector2.LEFT
+		var stood := g.warden.pos
+		for n in 20:
+			g._move_enemies(DT)
+			g._warden(DT)
+		want(g.warden.pos == stood, "the Warden holds still before a %s" % p)
+		var crowd := g.enemies.size()
+		for n in 20:
+			g._move_enemies(DT)
+			g._warden(DT)
+		want({charge = g.warden.pos.x < 270, ring = g.embers.size() == 16, call = g.enemies.size() == crowd + 10}[p], "the Warden does the %s" % p)
+	g = fresh()
+	g.levels = {}
+	var spark := Sim.Ember.new()
+	g.embers.append(spark)
+	g._warden(DT)
+	want(g.hp < g.max_hp and g.embers.is_empty(), "an ember hurts once")
+
 	g = fresh()
 	g.add_gem(Vector2(900, 0), 1)
 	g.take("magnet")
