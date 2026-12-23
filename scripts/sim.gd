@@ -247,7 +247,7 @@ func add(kind: String) -> Enemy:
 	e.id = made
 	e.kind = Rules.KINDS[kind]
 	e.pos = pos + Vector2.from_angle(angle()) * spawn_radius
-	e.hp = e.kind.hp * (1 + t / 150 + t * t / 90000)
+	e.hp = e.kind.hp * Rules.FIELDS[field].tough * (1 + t / 150 + t * t / 90000)
 	enemies.append(e)
 	return e
 
@@ -443,7 +443,7 @@ func _ember(a: float, speed: float) -> void:
 
 func boss_full() -> float:
 	var born := RUN_LENGTH + dawns * 180
-	return Rules.KINDS[Rules.FIELDS[field].boss].hp * (1 + born / 150 + born * born / 90000)
+	return Rules.KINDS[Rules.FIELDS[field].boss].hp * Rules.FIELDS[field].tough * (1 + born / 150 + born * born / 90000)
 
 
 # --- Weapons ---

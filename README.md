@@ -1,12 +1,12 @@
 <img src="icon.svg" width="96" height="96" alt="Dusk icon: a mage in front of the setting sun">
 
-![version](https://img.shields.io/badge/version-v0.2.0-blue) [![check](https://github.com/nulljosh/dusk/actions/workflows/check.yml/badge.svg)](https://github.com/nulljosh/dusk/actions/workflows/check.yml) ![license](https://img.shields.io/badge/license-Apache%202.0-green)
+![version](https://img.shields.io/badge/version-v2.0.0-blue) [![check](https://github.com/nulljosh/dusk/actions/workflows/check.yml/badge.svg)](https://github.com/nulljosh/dusk/actions/workflows/check.yml) ![license](https://img.shields.io/badge/license-Apache%202.0-green)
 
 Dusk is a small survivors game. You move, your weapons fire on their own, and the crowd keeps growing. Last ten minutes, from sundown to the red moon, then kill the Warden and let the sun out. Beat it and the Marsh opens: new water, new enemies, and the Ferryman.
 
 <img src="docs/brand/social.png" width="720" alt="Dusk: three heroes and a crowd of monsters under a setting sun">
 
-[Download](https://github.com/nulljosh/dusk/releases/latest) for Mac, Windows or Linux.
+[Download](https://github.com/nulljosh/dusk/releases/latest) for Mac, Windows or Linux, or see it at [dusk.jaybulb.com](https://dusk.jaybulb.com).
 
 WASD or arrows to move. 1, 2, 3 or click to pick an upgrade. P or Esc to pause. M turns the music off.
 

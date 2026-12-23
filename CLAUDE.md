@@ -11,3 +11,4 @@ Survivors game in Godot 4.7 (GL Compatibility), no plugins. The first version wa
 - After Joshua plays, read `~/Library/Application Support/Dusk/runs.log`: one line a run, with the time, build, killer and frame rate.
 - Balance lives in `Sim.add` (enemy health), `xp_needed` and `_spawn`.
 - Release: bump `config/version` in `project.godot`, the versions in `export_presets.cfg` and the README badge, then push a `v*` tag.
+- Site: `site/`, live at dusk.jaybulb.com. Deploy with `cd site && wrangler deploy`. Headline font is made by `tools/font.py`.

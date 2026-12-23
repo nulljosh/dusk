@@ -756,7 +756,7 @@ func _draw_hud() -> void:
 		var wide := maxf(width(kept[0], 3), width(kept[1], 2)) + 90
 		var box := Rect2(mid.x - wide / 2, view.y - 108, wide, 66)
 		panel(box, Atlas.PAL.a)
-		icon("keepsake", box.position + Vector2(33, 33))
+		icon("kept_%d" % found, box.position + Vector2(33, 33))
 		words(kept[0], box.position + Vector2(66, 15), 3, Atlas.PAL.y, 0)
 		words(kept[1], box.position + Vector2(66, 42), 2, Atlas.PAL.T, 0)
 
@@ -906,7 +906,7 @@ func _almanac() -> void:
 		for i in Rules.KEEPSAKES.size():
 			var has := num("kept_%d" % i) > 0
 			var y := box.position.y + 39 + i * 52
-			sprite(hud, "keepsake", 0, Vector2(box.position.x + 48, y), false, not has, Color.WHITE if has else Atlas.PAL.k)
+			sprite(hud, "kept_%d" % i, 0, Vector2(box.position.x + 48, y), false, not has, Color.WHITE if has else Atlas.PAL.k)
 			hud.draw_set_transform(Vector2.ZERO)
 			words(Rules.KEEPSAKES[i][0] if has else "?", Vector2(box.position.x + 90, y - 9), 3, Atlas.PAL.y if has else Atlas.PAL.S, 0)
 			if has:

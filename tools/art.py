@@ -682,6 +682,113 @@ SPRITES["keepsake"] = [text("""
     kttttttttHk
     .kkkkkkkkk.
 """)]
+# In the order of KEEPSAKES in rules.gd.
+for i, rows in enumerate((
+    """
+    .........kk
+    ........kTk
+    .......kSTk
+    ......kTTk.
+    .....kSkk..
+    ....kTTk...
+    ...kSkk....
+    ..kTTk.....
+    .kSkk......
+    kTTk.......
+    kkk........
+""",
+    """
+    ....kkk....
+    ...kiqik...
+    ...kqBqk...
+    ....kkk....
+    ..kkyyykk..
+    .kyakkkaak.
+    kyak...kaok
+    kyak...kaok
+    kyak...kaok
+    .kaakkkaok.
+    ..kkoookk..
+""",
+    """
+    .....k.....
+    ....kck....
+    ...kcTck...
+    ..kccTcck..
+    .kcccTccck.
+    kkkkkkkkkkk
+    kcTcccccTck
+    .kcTTTTTck.
+    ..kSSSSSk..
+    ...kkkkk...
+""",
+    """
+    ..kkkkk....
+    ..ktHHk....
+    ..kHHhk....
+    ..ktHhk....
+    ..kHHhk....
+    ..ktHhkkk..
+    ..kHHHHHhk.
+    ..ktHHHHHhk
+    ..khhhhhhhk
+    ..kkkkkkkkk
+""",
+    """
+    ..kkkkk....
+    .kyyyaak...
+    kyakkkaok..
+    kyak.kaok..
+    kyakkkaok..
+    .kaaaaok...
+    ..kkaok....
+    ...kaokkk..
+    ...kaaaok..
+    ...kaokk...
+    ...kaaaok..
+    ...kkkkk...
+""",
+    """
+    ..kkkkkkk..
+    ..kTTTSSk..
+    ..kkkkkkk..
+    .kicqqqqik.
+    kioaaqoaaqk
+    kiaaoiaaoqk
+    kioaaaoaaqk
+    kiaoaaaoaqk
+    kioaaoaaaqk
+    .kqqqqqqBk.
+    ..kkkkkkk..
+""",
+    """
+    ....kkk....
+    ...ktptk...
+    ...kHtHk...
+    ...ktptk...
+    ...kHtHk...
+    ...ktptk...
+    ..kkHtHkk..
+    ..krrrrwk..
+    ..kkkkkkk..
+    ...kt.tk...
+    ..kt.t.tk..
+""",
+    """
+    .kkkkkkkk..
+    kpcccccctk.
+    .kcSSSSck..
+    .kcrrrrck..
+    .kcSSScck..
+    .kcrrrcck..
+    .kcSSSSck..
+    .kcrrrrck..
+    .kcaaaack..
+    .kpcccccck.
+    ..kkkkkkkk.
+""",
+)):
+    SPRITES[f"kept_{i}"] = [text(rows)]
 SPRITES["chest"] = [text("""
     ..kkkkkkkkkk..
     .kttHHHHHHHHk.
@@ -1395,4 +1502,5 @@ def main():
     print(f"{len(SPRITES)} sprites, {sum(map(len, SPRITES.values()))} frames, sheet 256x{h * 2}, {len(PAL)} colours")
 
 
-main()
+if __name__ == "__main__":
+    main()
