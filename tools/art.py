@@ -1493,6 +1493,9 @@ def steam(d):
     clear = Grid(99, 32)
     put(clear, word, 49, 31)
     fit(d / "logo_1280x410.png", clear, 1280, 410, 13)
+    face = icon()  # square and full, Steam cuts its own corners
+    fit(d / "shortcut_256x256.png", face, 256, 256, 4)
+    fit(d / "app_184x184.png", face, 184, 184, 3)
 
 
 def main():
