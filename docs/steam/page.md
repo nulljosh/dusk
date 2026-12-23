@@ -15,9 +15,9 @@ The sun goes down. They come out.
 
 Lantern Jack is a small survivors game in chunky pixels. You only move. Your weapons fire on their own, every kill drops a gem, and every level gives you a pick of three.
 
-- Four heroes, each with their own first weapon: Mage, Knight, Witch and Ranger
-- Six weapons that evolve when you find their partner: Bolt turns into Storm, Blades into Halo
-- Two fields, the Field and the Marsh, each with its own enemies and its own boss
+- Five heroes, each with their own first weapon: Mage, Knight, Witch, Ranger and Monk
+- Seven weapons that evolve when you find their partner: Bolt turns into Storm, Blades into Halo
+- Three fields, the Field, the Marsh and the Orchard, each with its own enemies and its own boss
 - Powder kegs: shoot one, or light the fuse and run
 - Eight keepsakes to find, one a run, and an almanac that remembers everything you met
 - Coins you keep between runs, spent on upgrades
