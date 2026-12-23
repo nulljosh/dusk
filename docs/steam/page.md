@@ -3,7 +3,9 @@
 Nothing here has been sent to Valve. Sizes and rules were read from Valve's own pages on 2026-12-23.
 
 ## Name
-Not Dusk. Checked on 2026-12-23: DUSK (2018) is a hit shooter with over 22,000 reviews and a spin-off, and Dusk Survivors, in our own genre, is marked coming soon. The site and downloads can stay Dusk; the Steam page needs its own name, and the banners a new wordmark.
+Lantern Jack (the pumpkin monster in the game). Steam's search showed no game called that on 2026-12-23. Trademarks have not been checked.
+
+Why not Dusk. Checked on 2026-12-23: DUSK (2018) is a hit shooter with over 22,000 reviews and a spin-off, and Dusk Survivors, in our own genre, is marked coming soon. The site and downloads can stay Dusk; only the Steam page and its banners use the other name.
 
 ## Short description (300 characters at most)
 Night is coming and you are outside. Move, and your weapons do the rest. Pick upgrades, evolve them, and hold out for ten minutes against a crowd that never stops growing. Then kill the Warden and let the sun back in.
@@ -11,7 +13,7 @@ Night is coming and you are outside. Move, and your weapons do the rest. Pick up
 ## About this game
 The sun goes down. They come out.
 
-Dusk is a small survivors game in chunky pixels. You only move. Your weapons fire on their own, every kill drops a gem, and every level gives you a pick of three.
+Lantern Jack is a small survivors game in chunky pixels. You only move. Your weapons fire on their own, every kill drops a gem, and every level gives you a pick of three.
 
 - Four heroes, each with their own first weapon: Mage, Knight, Witch and Ranger
 - Six weapons that evolve when you find their partner: Bolt turns into Storm, Blades into Halo
@@ -47,7 +49,7 @@ Any 64-bit computer from about 2015 with OpenGL 3.3. 2 GB of memory. 200 MB of d
 | Vertical capsule | `vertical_748x896.png` |
 | Library capsule | `library_600x900.png` |
 | Library hero | `hero_3840x1240.png` |
-| Library logo | `logo_1280x410.png` |
+| Library logo | `logo_1280x512.png` |
 | Shortcut icon | `shortcut_256x256.png` |
 | App icon | `app_184x184.jpg` |
 
@@ -55,8 +57,9 @@ All drawn by `python3 tools/art.py --steam`, apart from the JPG, which `sips` ma
 
 ## Open
 - [ ] Joshua: sign up at partner.steamgames.com, pay the US$100, do the identity, bank and tax forms
-- [ ] Joshua: the price, and the name for Steam
-- [ ] Banners drawn again with that name
+- [ ] Joshua: the price
+- [ ] A trademark search for Lantern Jack before paying
+- [ ] The Steam build shows Lantern Jack on its title screen and window
 - [ ] Five screenshots at 1920x1080, and the trailer at 1080p
 - [ ] A build for each system uploaded with steamcmd, then five minutes played through Steam itself
 - [ ] Coming Soon page up at least 14 days before release

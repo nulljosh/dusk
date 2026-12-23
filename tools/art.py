@@ -1462,7 +1462,41 @@ def fit(path, g, w, h, scale):
     Path(path).write_bytes(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 6, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(raw, 9)) + chunk(b"IEND", b""))
 
 
-CROWD = (("bones", 0), ("ghoul", 1), ("brute", 0), ("witch", 1), ("mage", 0), ("knight", 2), ("ranger", 0), ("brute", 1), ("ghoul", 0), ("bones", 1))
+# Dusk is taken on Steam, so the game is called Lantern Jack there. Same blocks, same sunset, 18 wide.
+STEAM_LETTERS = {
+    "L": [[(0, 0), (7, 0), (7, 18), (17, 18), (17, 24), (0, 24)]],
+    "A": [[(4, 0), (14, 0), (18, 5), (18, 24), (11, 24), (11, 17), (7, 17), (7, 24), (0, 24), (0, 5)], [(7, 6), (11, 6), (11, 11), (7, 11)]],
+    "N": [[(0, 0), (6, 0), (11, 9), (11, 0), (18, 0), (18, 24), (12, 24), (7, 15), (7, 24), (0, 24)]],
+    "T": [[(0, 0), (18, 0), (18, 6), (12.5, 6), (12.5, 24), (5.5, 24), (5.5, 6), (0, 6)]],
+    "E": [[(0, 0), (17, 0), (17, 6), (7, 6), (7, 9), (14, 9), (14, 15), (7, 15), (7, 18), (17, 18), (17, 24), (0, 24)]],
+    "R": [[(0, 0), (13, 0), (18, 5), (18, 11), (14.5, 14.5), (18, 24), (11, 24), (8, 16), (7, 16), (7, 24), (0, 24)], [(7, 6), (10, 6), (11, 7), (11, 9), (10, 10), (7, 10)]],
+    "J": [[(6, 0), (18, 0), (18, 19), (13, 24), (5, 24), (0, 19), (0, 15), (7, 15), (7, 17), (8, 18), (10, 18), (11, 17), (11, 6), (6, 6)]],
+    "C": [[(5, 0), (13, 0), (18, 5), (18, 9), (11, 9), (11, 7), (10, 6), (8, 6), (7, 7), (7, 17), (8, 18), (10, 18), (11, 17), (11, 15), (18, 15), (18, 19), (13, 24), (5, 24), (0, 19), (0, 5)]],
+    "K": [[(0, 0), (7, 0), (7, 8), (11, 0), (18, 0), (12, 11.5), (18, 24), (11, 24), (7, 16), (7, 24), (0, 24)]],
+}
+
+
+def steam_word(lines=("LANTERN", "JACK")):
+    bands, wide, high = "ccyyyaaaaoooorrrrrwwwwvvvv", max(map(len, lines)) * 20 + 2, 29 * len(lines) + 1
+    face = {}
+    for n, line in enumerate(lines):
+        x, y = (wide - len(line) * 20 + 2) // 2, 2 + n * 29
+        for ch in line:
+            shape = Grid(wide, high)
+            solid, *holes = STEAM_LETTERS[ch]
+            shape.poly([(a + x, b + y) for a, b in solid], lambda _, yy, y=y: bands[yy - y])
+            for h in holes:
+                shape.poly([(a + x, b + y) for a, b in h], ".")
+            face.update(shape.px)
+            x += 20
+    g = Grid(wide, high)
+    g.px = dict(face)
+    for (a, b) in face:
+        for d in (1, 2):
+            if (a, b + d) not in face:
+                g.set(a, b + d, "k")
+    g.outline()
+    return g
 
 
 def grow(src, k):
@@ -1471,28 +1505,29 @@ def grow(src, k):
     return g
 
 
-def capsule(path, w, h, scale, title, top, cast=(), step=30, feet=8, tall=0, size=1):
+def capsule(path, w, h, scale, title, top, cast=(), step=30, feet=8, tall=0):
     g = field(-(-w // scale), tall or -(-h // scale), bats=False)  # `tall`: a slice from the middle of a taller scene
     if title:
-        big = grow(wordmark(), title)
+        big = grow(steam_word(), title)
         put(g, big, g.w // 2, top + big.h)
-    for i, (n, f) in enumerate(cast):
+    for i, (n, f, size) in enumerate(cast):
         put(g, grow(SPRITES[n][f], size), round(g.w / 2 + (i - (len(cast) - 1) / 2) * step), g.h - feet)
     fit(path, g, w, h, scale)
 
 
 def steam(d):
     d.mkdir(parents=True, exist_ok=True)
-    capsule(d / "header_920x430.png", 920, 430, 2, 3, 8, CROWD[1:9], 52, 6, size=2)
-    capsule(d / "small_462x174.png", 462, 174, 2, 2, 46, tall=150)
-    capsule(d / "main_1232x706.png", 1232, 706, 3, 3, 12, CROWD[2:8], 60, 8, size=2)
-    capsule(d / "vertical_748x896.png", 748, 896, 2, 3, 40, CROWD[2:8], 58, 34, size=2)
-    capsule(d / "library_600x900.png", 600, 900, 2, 3, 40, CROWD[3:7], 66, 36, size=2)
-    capsule(d / "hero_3840x1240.png", 3840, 1240, 6, 0, 0, CROWD, 40, 14)
-    word = wordmark()
-    clear = Grid(99, 32)
-    put(clear, word, 49, 31)
-    fit(d / "logo_1280x410.png", clear, 1280, 410, 13)
+    team = (("witch", 1, 2), ("mage", 0, 2), ("elite", 0, 2), ("knight", 2, 2), ("ranger", 0, 2))
+    capsule(d / "header_920x430.png", 920, 430, 2, 2, 4, team, 74, 6)
+    capsule(d / "small_462x174.png", 462, 174, 2, 1, 46, tall=150)
+    capsule(d / "main_1232x706.png", 1232, 706, 3, 2, 8, team, 70, 8)
+    capsule(d / "vertical_748x896.png", 748, 896, 2, 2, 40, (("witch", 1, 2), ("mage", 0, 2), ("elite", 0, 4), ("knight", 2, 2), ("ranger", 0, 2)), 76, 20)
+    capsule(d / "library_600x900.png", 600, 900, 2, 2, 40, (("witch", 1, 2), ("elite", 0, 4), ("knight", 2, 2)), 100, 24)
+    capsule(d / "hero_3840x1240.png", 3840, 1240, 6, 0, 0, (("ghoul", 1, 1), ("brute", 0, 1)) + team + (("brute", 1, 1), ("ghoul", 0, 1)), 66, 14)
+    word = steam_word()
+    clear = Grid(160, 64)
+    put(clear, word, 80, 62)
+    fit(d / "logo_1280x512.png", clear, 1280, 512, 8)
     face = icon()  # square and full, Steam cuts its own corners
     fit(d / "shortcut_256x256.png", face, 256, 256, 4)
     fit(d / "app_184x184.png", face, 184, 184, 3)
