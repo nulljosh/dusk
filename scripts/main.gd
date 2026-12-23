@@ -1132,9 +1132,12 @@ func _menu() -> void:
 		panel(r, Atlas.PAL.y if on else Atlas.PAL.l if hot and free else Atlas.PAL.V, Atlas.PAL.v if on else Atlas.PAL.n)
 		sprite(hud, Rules.FIELDS[f].boss, 0, Vector2(r.position.x + 39, r.get_center().y), false, not free, Color.WHITE if free else Atlas.PAL.k, 1.0)
 		hud.draw_set_transform(Vector2.ZERO)
-		words("The", r.position + Vector2(78, 12), 2, Atlas.PAL.T if free else Atlas.PAL.S, 0)
-		words(String(Rules.FIELDS[f].name).trim_prefix("The "), r.position + Vector2(78, 30), 3, Atlas.PAL.y if on else Atlas.PAL.c if free else Atlas.PAL.S, 0)
-		words(String(Rules.FIELDS[f].boss_name).trim_prefix("The ") if free else "Beat " + String(Rules.FIELDS[f - 1].boss_name).trim_prefix("The "), r.position + Vector2(78, 57), 2, Atlas.PAL.T if free else Atlas.PAL.S, 0)
+		var lines := [String(Rules.FIELDS[f].name).trim_prefix("The "), String(Rules.FIELDS[f].boss_name).trim_prefix("The ")]
+		if not free:
+			lines = [lines[0], "Beat the", String(Rules.FIELDS[f - 1].boss_name).trim_prefix("The ")]
+		for i in lines.size():
+			var shade: Color = Atlas.PAL.S if not free else Atlas.PAL.T if i else Atlas.PAL.y if on else Atlas.PAL.c
+			words(lines[i], r.position + Vector2(84, 57 - 12 * lines.size() + i * 24 - (6 if lines.size() == 3 else 0)), 2, shade, 0)
 	var go := Rect2(mid.x - 306, top + 420, 612, 54)
 	panel(go, Atlas.PAL.c if button(go, KEY_SPACE) else Atlas.PAL.y, Atlas.PAL.w)
 	words(ask("Space to start", "Start"), go.get_center() - Vector2(0, 9), 3)
@@ -1175,7 +1178,7 @@ func _almanac() -> void:
 	for id: String in Rules.creatures(page):
 		var met := num("met_" + id)
 		var big: bool = Rules.KINDS[id].tier > 0
-		var at := box.position + Vector2(72 + (n % across) * (158 if tall else 136), 135 + n / across * 165)
+		var at := box.position + Vector2(72 + (n % across) * (158 if tall else 136), (135 if tall else 165) + n / across * 165)
 		sprite(hud, id, int(clock * 4) if met else 0, at, false, met == 0, Color.WHITE if met else Atlas.PAL.k, 2.0 if big else 3.0)
 		hud.draw_set_transform(Vector2.ZERO)
 		words(Rules.NAMES[id] if met else "?", at + Vector2(0, 57), 2, Atlas.PAL.c if met else Atlas.PAL.S)
