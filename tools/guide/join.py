@@ -19,5 +19,5 @@ for n in names:
 for size, rate in (("1080p", "192k"), ("720p", "128k")):
     (parts / "film.txt").write_text("".join(f"file '{parts / n}-{size}.mp4'\n" for n in names))
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", parts / "film.txt", "-f", "concat", "-safe", "0", "-i", parts / "sound.txt",
-                    "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-af", f"afade=t=out:st={clock - .5:.3f}:d=.5", "-c:a", "aac", "-b:a", rate, "-movflags", "+faststart", out / f"guide-{size}.mp4"], check=True)
+                    "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-af", f"afade=t=out:st={clock - .5:.3f}:d=0.5", "-c:a", "aac", "-b:a", rate, "-movflags", "+faststart", out / f"guide-{size}.mp4"], check=True)
 print("GUIDE DONE", round(clock, 1), "seconds")
