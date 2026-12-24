@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Puts the guide video together: the filmed shots, the voice, the witch's face cam, captions and zooms.
-uv run --with numpy tools/guide/cut.py FILMS OUT. FILMS holds a.mkv and a.log to d. Writes guide-1080p.mp4, guide-720p.mp4,
-guide.vtt, poster.png and sheet.png (a frame every four seconds, to look at)."""
+"""Cuts one part of the guide video: the filmed shots, the voice, the witch's face cam, captions and zooms.
+uv run --with numpy tools/guide/cut.py FILMS OUT. FILMS holds a part's .mkv and .log. Writes X-1080p.mp4, X-720p.mp4, X.wav,
+X.json (captions) and X-sheet.png (a frame every four seconds, to look at). tools/guide/join.py makes one film of the parts."""
 import json, re, subprocess, sys
 from pathlib import Path
 import numpy as np
@@ -14,7 +14,6 @@ from face import face
 films, out = Path(sys.argv[1]), Path(sys.argv[2])
 out.mkdir(parents=True, exist_ok=True)
 W, H, FPS, RATE = 1280, 720, 60, 48000
-script = json.loads((here / "script.json").read_text())
 
 
 def sound(path, *extra):
@@ -27,6 +26,8 @@ shots = {}
 for log in sorted(films.glob("*.log")):
     for m in re.finditer(r"^SHOT (\w+) (\d+) (\d+)", log.read_text(), re.M):
         shots[m[1]] = (log.stem, int(m[2]), int(m[3]))
+script = [x for x in json.loads((here / "script.json").read_text()) if x["id"] in shots]
+name = "".join(sorted({x[0] for x in shots.values()}))
 game = {p.stem: sound(p) for p in sorted(films.glob("*.mkv"))}
 
 
@@ -73,8 +74,7 @@ def timed(lines, clip):
     return [(cuts[i], cuts[i + 1] if i + 1 < len(cuts) else last + .25, x) for i, x in enumerate(lines)], loud
 
 
-tracks, plan, vtt, clock = [], [], ["WEBVTT", ""], 0.0
-stamp = lambda s: "%02d:%02d:%06.3f" % (s // 3600, s // 60 % 60, s % 60)
+tracks, plan, cues, clock = [], [], [], 0.0
 for line in script:
     part, start, count = shots[line["id"]]
     size, wait = count * RATE // FPS, line.get("wait", .1)
@@ -98,12 +98,10 @@ for line in script:
     tracks.append(np.tanh((voice + bed * turn[:, None]) * 1.05))
     plan.append((line, part, start, count, [(a + wait, b + wait, x) for a, b, x in says], wait, loud / max(1e-4, loud.max())))
     for a, b, x in says:
-        vtt += [f"{stamp(clock + a + wait)} --> {stamp(clock + b + wait)}", x, ""]
+        cues.append([round(clock + a + wait, 3), round(clock + b + wait, 3), x])
     clock += count / FPS
-(out / "guide.vtt").write_text("\n".join(vtt))
-mix = np.concatenate(tracks)
-mix[-RATE // 2:] *= np.linspace(1, 0, RATE // 2)[:, None]
-(out / "mix.f32").write_bytes(mix.astype(np.float32).tobytes())
+(out / f"{name}.json").write_text(json.dumps({"seconds": clock, "cues": cues}))
+subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ac", "2", "-ar", str(RATE), "-i", "-", "-c:a", "pcm_s16le", out / f"{name}.wav"], input=np.concatenate(tracks).astype(np.float32).tobytes(), check=True)
 
 
 # --- Pictures laid over the game ---
@@ -165,10 +163,9 @@ def zoom(frame, k):
 
 
 enc = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-",
-                        "-f", "f32le", "-ac", "2", "-ar", str(RATE), "-i", out / "mix.f32",
                         "-filter_complex", "[0]split[a][b];[a]scale=3840:2160:flags=neighbor,scale=1920:1080:flags=area[big]",
-                        "-map", "[big]", "-map", "1", "-c:v", "libx264", "-preset", "medium", "-crf", "19", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", out / "guide-1080p.mp4",
-                        "-map", "[b]", "-map", "1", "-c:v", "libx264", "-preset", "slow", "-crf", "25", "-maxrate", "3200k", "-bufsize", "6400k", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", out / "guide-720p.mp4"], stdin=subprocess.PIPE)
+                        "-map", "[big]", "-c:v", "libx264", "-preset", "faster", "-crf", "18", "-pix_fmt", "yuv420p", out / f"{name}-1080p.mp4",
+                        "-map", "[b]", "-c:v", "libx264", "-preset", "medium", "-crf", "24", "-maxrate", "3200k", "-bufsize", "6400k", "-pix_fmt", "yuv420p", out / f"{name}-720p.mp4"], stdin=subprocess.PIPE)
 sheet, done = [], 0
 for line, part, start, count, says, wait, loud in plan:
     dec = subprocess.Popen(["ffmpeg", "-v", "error", "-ss", f"{start / FPS:.4f}", "-i", films / f"{part}.mkv", "-frames:v", str(count), "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], stdout=subprocess.PIPE)
@@ -209,9 +206,8 @@ for line, part, start, count, says, wait, loud in plan:
 enc.stdin.close()
 if enc.wait():
     sys.exit("the encoder stopped")
-(out / "mix.f32").unlink()
 while len(sheet) % 5:
     sheet.append(np.zeros_like(sheet[0]))
 rows = np.concatenate([np.concatenate(sheet[i: i + 5], 1) for i in range(0, len(sheet), 5)])
-subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{rows.shape[1]}x{rows.shape[0]}", "-i", "-", out / "sheet.png"], input=rows.tobytes(), check=True)
-print("GUIDE DONE", round(done / FPS, 1), "seconds")
+subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{rows.shape[1]}x{rows.shape[0]}", "-i", "-", out / f"{name}-sheet.png"], input=rows.tobytes(), check=True)
+print("CUT DONE", name, round(done / FPS, 1), "seconds")
