@@ -1,0 +1,31 @@
+name: site
+# Puts the site live without a Mac: tools/site_deploy.sh, then a look at what is being served.
+on:
+  push: { paths: [".github/workflows/site.yml"] }
+  workflow_dispatch:
+concurrency: { group: site, cancel-in-progress: false }
+permissions: { contents: read, actions: read }
+jobs:
+  deploy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env: { GH_TOKEN: "${{ github.token }}" }
+    steps:
+      - name: Is the Cloudflare token here
+        env: { CLOUDFLARE_API_TOKEN: "${{ secrets.CLOUDFLARE_API_TOKEN }}" }
+        run: '[ -n "$CLOUDFLARE_API_TOKEN" ] || { echo "::error::Add the secret CLOUDFLARE_API_TOKEN, made from the template Edit Cloudflare Workers"; exit 1; }'
+      - uses: actions/checkout@v4
+      - run: npm install -g --silent wrangler@4 && sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null
+      - name: Deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}  # only if the token can see more than one account
+        run: |
+          [ -n "$CLOUDFLARE_ACCOUNT_ID" ] || unset CLOUDFLARE_ACCOUNT_ID
+          sh tools/site_deploy.sh
+      - name: The live game is this one
+        run: |
+          for i in 1 2 3 4 5 6; do
+            curl -fsS -o live.pck "https://lanternjack.jaybulb.com/play/index.pck?$GITHUB_RUN_ID$i" && cmp live.pck site/play/index.pck && exit 0
+            sleep 10
+          done; exit 1

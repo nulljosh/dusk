@@ -40,13 +40,30 @@ jobs:
             dev=$(echo "$line" | grep -oE "[0-9A-F-]{36}"); name=$(echo "$kind" | cut -c1-6)
             xcrun simctl boot "$dev"; xcrun simctl bootstatus "$dev" >/dev/null
             xcrun simctl install "$dev" "$APP"
-            xcrun simctl launch "$dev" $ID; sleep 25
+            xcrun simctl launch "$dev" $ID; sleep 30
             xcrun simctl io "$dev" screenshot "build/look/$name-menu.png"
             xcrun simctl launch --terminate-running-process "$dev" $ID -- --demo; sleep 40
             xcrun simctl io "$dev" screenshot "build/look/$name-demo.png"
             xcrun simctl spawn "$dev" launchctl list | grep "$ID"  # still running
             xcrun simctl shutdown "$dev"
           done
+      - name: The menu is in the middle of the screen
+        run: |
+          python3 -m venv "$RUNNER_TEMP/py" && "$RUNNER_TEMP/py/bin/pip" -q install pillow
+          "$RUNNER_TEMP/py/bin/python" - <<'PY'
+          import glob, sys
+          from PIL import Image
+          bad = 0
+          for f in sorted(glob.glob("build/look/*-menu.png")):
+              m = Image.open(f).convert("RGB")
+              k = min(m.width / 660, m.height / 1000)  # the game's own units, as in tools/phone_test.js
+              x, y = m.width / 2 - 150 * k, m.height / 2 - 36 * k
+              px = list(m.crop((int(x), int(y), int(x + 300 * k), int(y + 8 * k))).getdata())
+              share = sum(all(abs(a - b) < 30 for a, b in zip(p, (45, 32, 80))) for p in px) / len(px)
+              print(f"::notice::{f} {m.size} {share:.2f} {px[len(px) // 2]}")
+              bad += share < 0.8
+          sys.exit(bad)
+          PY
       - if: "!cancelled()"
         uses: actions/upload-artifact@v4
         with: { name: ios, path: "build/look\nexport.log" }
