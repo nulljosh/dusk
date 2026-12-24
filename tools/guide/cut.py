@@ -186,7 +186,7 @@ for line, part, start, count, says, wait, loud in plan:
                     texts[x] = words(x)
                 art = texts[x]
                 pop = 6 if t - a < .05 else 0
-                lay(pic, art, (W - art.shape[1]) // 2 + 60, H - 84 + pop)
+                lay(pic, art, (W - art.shape[1]) // 2 + 60, H - 84 - line.get("lift", 0) + pop)
         enc.stdin.write(pic.tobytes())
         if line["id"] == "blight" and i == count // 2:
             subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-i", "-", out / "poster.png"], input=pic.tobytes(), check=True)
