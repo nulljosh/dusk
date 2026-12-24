@@ -10,7 +10,7 @@ jobs:
     timeout-minutes: 8
     strategy:
       fail-fast: false
-      matrix: { part: [rules, replay, mage, knight, witch, ranger, monk, marsh, orchard] }
+      matrix: { part: [pad, rules, replay, mage, knight, witch, ranger, monk, marsh, orchard] }
     steps:
       - uses: actions/checkout@v4
       - run: sh tools/godot_ci.sh 2>&1 | tee import.log; if grep -E "SCRIPT ERROR|Parse Error" import.log; then exit 1; fi

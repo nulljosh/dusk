@@ -66,6 +66,8 @@ var screen := "splash"  # while no run is on: splash, main or hero
 var splash_t := 0.0
 var lesson: Lesson
 var touch := false  # someone is using a finger
+var pad := false  # or a game pad
+var testing := false  # nothing gets written to disk
 var thumb := -1
 var thumb_at := Vector2.ZERO
 var thumb_dir := Vector2.ZERO
@@ -83,13 +85,15 @@ var toasts: Array[Array] = []  # [sprite, name, line], shown one at a time
 var toast_t := 0.0
 var tally := {}  # what died this run
 var crowd_fps := 0.0  # lowest frame rate with a full crowd this run, 0 if there never was one
+var checker: Check
 var camera_man: Film  # held here, or it is freed at its first await and the film never ends
 
 
 func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
 	var part := args.find("--check")
-	if part >= 0:
+	var pads := part >= 0 and args.size() > part + 1 and args[part + 1] == "pad"
+	if part >= 0 and not pads:
 		get_tree().quit(Check.new().run(args[part + 1] if args.size() > part + 1 else ""))
 		return
 	if steam or args.has("--steam"):
@@ -119,7 +123,7 @@ func _ready() -> void:
 	var shots := args.find("--shots")
 	var show := args.find("--demo")
 	demo = show >= 0
-	filming = film >= 0 or shots >= 0 or demo or bench
+	filming = film >= 0 or shots >= 0 or demo or bench or pads
 	if not filming:
 		save.load(SAVE)
 		sim.hero = clampi(num("hero"), 0, Rules.HEROES.size() - 1)
@@ -139,7 +143,10 @@ func _ready() -> void:
 		sim.field = int(args[show + 1]) if args.size() > show + 1 else 0
 		sim.hero = 3 if sim.field else 1
 		sim.start(Time.get_ticks_usec())
-	if film >= 0:
+	if pads:
+		checker = Check.new()
+		checker.pad(self)
+	elif film >= 0:
 		camera_man = Film.new()
 		camera_man.play(self, args[film + 1])
 	elif bench:
@@ -176,9 +183,14 @@ func _apply() -> void:
 			DisplayServer.window_set_mode(want)
 
 
+func _keep() -> void:
+	if not testing:
+		save.save(SAVE)
+
+
 func put(key: String, v: int) -> void:
 	save.set_value("dusk", key, v)
-	save.save(SAVE)
+	_keep()
 
 
 func _process(dt: float) -> void:
@@ -252,11 +264,13 @@ func _deeds(quiet := false) -> void:
 		else:
 			toasts.append(["coin"] + Deeds.LIST[id])
 	if fresh:
-		save.save(SAVE)
+		_keep()
 
 
 ## One line a run, on this computer only, so a playtest can be read afterwards. Keeps the last 200.
 func _log() -> void:
+	if testing:
+		return
 	var lines := FileAccess.get_file_as_string(LOG).split("\n", false) if FileAccess.file_exists(LOG) else PackedStringArray()
 	lines.append(JSON.stringify({time = Rules.stamp(sim.t), won = sim.state == Sim.State.WON, hero = Rules.HEROES[sim.hero].name,
 		field = Rules.FIELDS[sim.field].name, level = sim.level, kills = sim.kills, killer = sim.killer, build = sim.levels, fps = Engine.get_frames_per_second(), crowd_fps = crowd_fps}))
@@ -422,8 +436,13 @@ func _react(e: Dictionary) -> void:
 func _unhandled_input(e: InputEvent) -> void:
 	if filming:
 		return
-	if e is InputEventMouseMotion:
+	if e is InputEventMouseMotion and (not pad or e.relative.length() > 4):  # a Steam Deck's trackpad is never quite still
 		focus = -1
+		pad = false
+	elif e is InputEventKey:
+		pad = false
+	elif e is InputEventJoypadButton or e is InputEventJoypadMotion and absf(e.axis_value) > 0.5:
+		pad = true
 	if e is InputEventScreenTouch:
 		touch = true
 		if e.pressed and thumb < 0 and sim.state == Sim.State.PLAYING:
@@ -448,7 +467,10 @@ func _unhandled_input(e: InputEvent) -> void:
 			press(KEY_SPACE if sim.state != Sim.State.PLAYING else KEY_ESCAPE)
 		elif e.button_index == JOY_BUTTON_B:
 			press(KEY_ESCAPE)
+		elif e.button_index == JOY_BUTTON_Y:
+			press(KEY_TAB)
 		elif e.button_index == JOY_BUTTON_A and in_menu:
+			focus = _focus()
 			press(buttons[focus].key if focus >= 0 and focus < buttons.size() else KEY_SPACE)
 	elif e is InputEventKey and e.pressed and not e.echo:
 		var picks: bool = e.physical_keycode == KEY_ENTER or (e.physical_keycode == KEY_SPACE and sim.state == Sim.State.LEVEL_UP)
@@ -461,11 +483,17 @@ func _unhandled_input(e: InputEvent) -> void:
 				return
 
 
+## With a pad the first card is ready to take. Everywhere else, nothing is picked until you push a way.
+func _focus() -> int:
+	return 0 if focus < 0 and pad and sim.state == Sim.State.LEVEL_UP else focus
+
+
 ## To the nearest button that way. The first press lands on the first button.
 func _move_focus(way: Vector2) -> void:
 	if buttons.is_empty():
 		return
 	sound.play("click", clock)
+	focus = _focus()
 	if focus < 0 or focus >= buttons.size():
 		focus = 0
 		return
@@ -868,15 +896,15 @@ func icon(what: String, at: Vector2, k := S, tint := Color.WHITE) -> void:
 	hud.draw_set_transform(Vector2.ZERO)
 
 
-## What a button says: fingers have no Esc key.
+## What a button says: fingers and pads have no Esc key.
 func ask(keys: String, finger: String) -> String:
-	return finger if touch else keys
+	return finger if touch or pad else keys
 
 
 func button(r: Rect2, key: Key) -> bool:
 	buttons.append({rect = r, key = key})
-	if focus >= 0:
-		return focus == buttons.size() - 1
+	if _focus() >= 0:
+		return _focus() == buttons.size() - 1
 	return r.has_point(get_local_mouse_position()) and not filming
 
 
@@ -1119,7 +1147,7 @@ func _lesson_line() -> void:
 	for i in Lesson.LINES.size():
 		hud.draw_rect(Rect2(view.x / 2 - 51 + i * 18, box.position.y + 51, 12, 6), Atlas.PAL.a if i < lesson.at else Atlas.PAL.c if i == lesson.at else Atlas.PAL.v)
 	var skip := Rect2(view.x / 2 - 90, view.y - 66, 180, 26)
-	words("Tap to skip" if touch else "Tab to skip", Vector2(view.x / 2, view.y - 57), 2, Atlas.PAL.c if button(skip, KEY_TAB) else Atlas.PAL.l)
+	words("Tap to skip" if touch else "Y to skip" if pad else "Tab to skip", Vector2(view.x / 2, view.y - 57), 2, Atlas.PAL.c if button(skip, KEY_TAB) else Atlas.PAL.l)
 
 
 ## Pick a hero, spend coins, start. Shared by the title and the end screens.

@@ -50,7 +50,7 @@ func fresh() -> Sim:
 	return g
 
 
-## Parts share nothing, so CI runs them side by side: rules, replay, mage, knight, witch, ranger, monk, marsh, orchard. No part means all of them.
+## Parts share nothing, so CI runs them side by side: pad (below), rules, replay, mage, knight, witch, ranger, monk, marsh, orchard. No part means all of them.
 func run(part := "") -> int:
 	var all := part == ""
 	print("NAME ", "Lantern Jack" if OS.has_feature("steam") else "Dusk")
@@ -304,3 +304,110 @@ func _rules() -> void:
 		spent += Time.get_ticks_usec() - began
 	var each := spent / 120.0 / 1000.0
 	want(each < DT * 1000, "a full crowd steps inside one frame (%.2f ms)" % each)
+
+
+## The whole game with a pad and nothing else: every button on every screen can be reached, and the way through works.
+func pad(m: Node2D) -> void:
+	m.testing = true
+	m.filming = false
+	m.set_process(false)
+	await _tap(m, JOY_BUTTON_A)
+	want(m.screen == "main" and m.pad, "A skips the splash")
+	await _reach(m, "main menu")
+	await _tap(m, JOY_BUTTON_A)
+	want(m.lesson != null, "A starts the lesson")
+	await _tap(m, JOY_BUTTON_Y)
+	want(m.lesson == null and m.screen == "hero", "Y skips it")
+	await _reach(m, "heroes")
+	await _pick(m, KEY_O)
+	want(m.settings, "settings open")
+	await _reach(m, "settings")
+	await _tap(m, JOY_BUTTON_B)
+	want(not m.settings, "B closes them")
+	await _pick(m, KEY_B)
+	for n in Rules.FIELDS.size() + 2:
+		want(m.almanac and m.page == n, "almanac page %d" % (n + 1))
+		await _reach(m, "almanac")
+		await _tap(m, JOY_BUTTON_Y)
+	await _tap(m, JOY_BUTTON_B)
+	want(not m.almanac, "B closes the almanac")
+	await _tap(m, JOY_BUTTON_A)
+	want(m.sim.state == Sim.State.PLAYING, "A starts a run")
+	await _tap(m, JOY_BUTTON_START)
+	want(m.sim.state == Sim.State.PAUSED, "Start pauses")
+	await _reach(m, "paused")
+	await _tap(m, JOY_BUTTON_START)
+	want(m.sim.state == Sim.State.PLAYING, "Start goes on")
+	m.sim.pending = 1
+	m.sim._offer()
+	await _look(m)
+	await _reach(m, "cards")
+	m.focus = -1
+	var first: String = m.sim.offers[0]
+	var had: int = m.sim.lv(first)
+	await _tap(m, JOY_BUTTON_A)
+	want(m.sim.lv(first) == had + 1 and m.sim.state == Sim.State.PLAYING, "A takes the first card")
+	m.sim.state = Sim.State.WON
+	await _look(m)
+	await _reach(m, "dawn")
+	await _pick(m, KEY_E)
+	want(m.sim.state == Sim.State.PLAYING, "you can stay out past dawn")
+	m.sim.state = Sim.State.DEAD
+	await _look(m)
+	await _reach(m, "the end")
+	await _tap(m, JOY_BUTTON_B)
+	want(m.sim.state == Sim.State.TITLE and m.screen == "main", "B goes home")
+	print("CHECK DONE ", bad, " failed")
+	m.get_tree().quit(bad)
+
+
+## Draws once, so the buttons on screen are the ones that belong there.
+func _look(m: Node2D) -> void:
+	m.animate(DT)
+	await m.get_tree().process_frame
+	await m.get_tree().process_frame
+
+
+func _tap(m: Node2D, button: JoyButton) -> void:
+	await _look(m)
+	var e := InputEventJoypadButton.new()
+	e.button_index = button
+	e.pressed = true
+	m._unhandled_input(e)
+	await _look(m)
+
+
+## Every way you can push from every button, starting where the first push lands.
+func _paths(m: Node2D) -> Array[int]:
+	var been: Array[int] = [0]
+	var n := 0
+	while n < been.size():
+		for way: Vector2 in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
+			m.focus = been[n]
+			m._move_focus(way)
+			if m.focus not in been:
+				been.append(m.focus)
+		n += 1
+	m.focus = -1
+	return been
+
+
+func _reach(m: Node2D, where: String) -> void:
+	await _look(m)
+	var been := _paths(m)
+	var missed: Array = []
+	for n in m.buttons.size():
+		if n not in been:
+			missed.append(OS.get_keycode_string(m.buttons[n].key))
+	want(m.buttons.size() > 0 and missed.is_empty(), "%s: all %d buttons in reach %s" % [where, m.buttons.size(), missed if missed else ""])
+
+
+## Lands on the button for this key, if a pad can get there, and presses A.
+func _pick(m: Node2D, key: Key) -> void:
+	await _look(m)
+	for n in _paths(m):
+		if m.buttons[n].key == key:
+			m.focus = n
+			await _tap(m, JOY_BUTTON_A)
+			return
+	want(false, "a pad can press " + OS.get_keycode_string(key))

@@ -29,7 +29,7 @@ No ads, no accounts, nothing to buy inside the game. It never goes online.
 Action Roguelike, Bullet Heaven, Pixel Graphics, Survival, Singleplayer, 2D, Arcade, Controller, Casual, Indie
 
 ## Features to tick
-Single-player. Full controller support, once a pad has been tried on every screen. Steam Cloud, set up as below. Achievements once the list below is on Steam. No trading cards.
+Single-player. Full controller support: `--check pad` plays every screen with a pad and nothing else. A real pad in a real hand is still to do. Steam Cloud, set up as below. Achievements once the list below is on Steam. No trading cards.
 
 ## Achievements
 The sixteen deeds in `scripts/deeds.gd`. The game keeps them itself; Steam gets the same ids and names, plus a picture each.

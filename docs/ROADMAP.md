@@ -13,7 +13,7 @@ Done when a stranger can buy or install it from Steam and nothing feels missing.
 - [x] Achievements, kept by the game so they work without Steam too: sixteen deeds in the almanac
 - [ ] The same sixteen on Steam, once there is an app to add them to
 - [x] Saves in one place that Steam Cloud can copy
-- [ ] Every screen works with a pad alone, and reads at Steam Deck size
+- [x] Every screen works with a pad alone, and the smallest letters are 12 pixels on a Steam Deck
 - [ ] Five screenshots at 1920x1080 and the trailer at 1080p
 - [ ] Builds uploaded, then five minutes played through Steam itself
 - [ ] Joshua: Steam sign-up, US$100 fee, identity, bank and tax forms, price. A trademark search first
