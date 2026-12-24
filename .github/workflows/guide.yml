@@ -1,9 +1,12 @@
 name: guide
 on:
   workflow_dispatch:
-permissions: { contents: read }
+    inputs:
+      films: { description: "Run whose footage to cut again, without filming", default: "" }
+permissions: { contents: read, actions: read }
 jobs:
   film:
+    if: inputs.films == ''
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     strategy:
@@ -23,7 +26,7 @@ jobs:
           mkdir -p build
           sed -i 's/viewport_height=800/viewport_height=720/' project.godot && grep -q "viewport_height=720" project.godot
           xvfb-run -s "-screen 0 1280x720x24" ./godot-bin --path . --audio-driver Dummy --fixed-fps 60 --write-movie "$PWD/build/film.avi" -- --film guide:${{ matrix.part }} 2>&1 | tee build/${{ matrix.part }}.log
-          if grep -E "SCRIPT ERROR|SHADER ERROR" build/${{ matrix.part }}.log; then exit 1; fi
+          if grep -E "SCRIPT ERROR|SHADER ERROR|^FAIL" build/${{ matrix.part }}.log; then exit 1; fi
           grep -q "FILM DONE" build/${{ matrix.part }}.log
           ffmpeg -loglevel error -y -i build/film.avi -c:v libx264 -preset veryfast -crf 12 -pix_fmt yuv444p -c:a flac build/${{ matrix.part }}.mkv
           rm build/film.avi
@@ -31,12 +34,13 @@ jobs:
         with: { name: "part-${{ matrix.part }}", path: build }
   cut:
     needs: film
+    if: always() && (needs.film.result == 'success' || inputs.films != '')
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
-        with: { pattern: "part-*", path: parts, merge-multiple: true }
+        with: { pattern: "part-*", path: parts, merge-multiple: true, run-id: "${{ inputs.films || github.run_id }}", github-token: "${{ github.token }}" }
       - uses: astral-sh/setup-uv@v5
       - run: |
           command -v ffmpeg >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null; }

@@ -31,6 +31,8 @@ func film(m: Node2D, part: String) -> void:
 		main.focus = -1
 		print("SHOT %s %d %d" % [id, Engine.get_process_frames(), length])
 		await call("_" + id)
+		if id in ["dodge", "ring", "low"] and (g.boss == null or g.boss not in g.enemies):
+			print("FAIL no Warden in " + id)
 	for i in 5:
 		await frame()
 	print("FILM DONE")
@@ -43,7 +45,9 @@ func film(m: Node2D, part: String) -> void:
 func _run(t: float, level: int, levels: Dictionary, field := 0, hero := WITCH, early := 14.0) -> void:
 	g = _start(int(t) + 3, hero, field)
 	g.t = maxf(0, t - early)
-	g.elites = int(t / 120)
+	g.elites = 99  # Lantern Jack comes when he is called
+	g.pickup_cd = 999
+	g.keepsake_at = 0
 	g.level = level
 	g.levels = levels.duplicate()
 	g.hp = g.max_hp
@@ -144,7 +148,8 @@ func _attack() -> void:
 
 func _walk() -> void:
 	_run(75, 8, {aura = 4, heart = 1})
-	_crowd("ghoul", 26, g.pos + Vector2(420, 0), 200)
+	for i in 7:
+		_crowd("ghoul", 22, g.pos + Vector2(380 + i * 330, [0, -90, 80][i % 3]), 150)
 	_shot()
 	while at < length:
 		var s := at / 60.0
@@ -240,15 +245,14 @@ func _blight() -> void:
 	# The same run, a moment after the card.
 	_run(400, 40, {aura = 5, heart = 3, bolt = 3}, 0, WITCH, 20)
 	_crowd("ghoul", 70, g.pos + Vector2(520, 0), 230)
-	_crowd("bones", 60, g.pos + Vector2(1050, 60), 260)
-	_crowd("ghoul", 70, g.pos + Vector2(1550, -60), 260)
-	for e in g.enemies:
-		e.hp = minf(e.hp, 20)
 	_deal(["aura", "bolt", "magnet"])
 	main.filming = true
 	g.pick(0)
 	_shot()
 	while at < length:
+		if at % 110 == 30 and at < length - 100:  # there is always another lot ahead
+			g.enemies = g.enemies.filter(func(e: Sim.Enemy) -> bool: return e.pos.x > g.pos.x - 700)
+			_crowd(["bones", "ghoul"][at / 110 % 2], 55, g.pos + Vector2(800, [40, -60][at / 110 % 2]), 190)
 		for e in g.enemies:
 			e.hp = minf(e.hp, 26)
 		await _roll(Vector2(1, sin(at / 60.0 * 1.1) * 0.35).normalized())
@@ -258,7 +262,8 @@ func _keg() -> void:
 	_run(170, 16, {aura = 1, heart = 2})
 	_alone()
 	var touch := length - int(0.93 * 60)
-	var keg := g.pos + Vector2(g.walk * (touch / 60.0 - 0.9) * 0.98, 0)
+	var keg := g.pos + Vector2(330, 0)  # in the picture from the start
+	var go := touch - int((330 - 28) / g.walk * 60)
 	g.add_keg(keg)
 	_crowd("ghoul", 60, keg + Vector2(66 * touch / 60.0 + 40, 0), 130)
 	for e in g.enemies:
@@ -266,7 +271,7 @@ func _keg() -> void:
 	_shot()
 	while at < length:
 		var lit := g.kegs.is_empty() or g.kegs[0].fuse >= 0
-		await _roll(Vector2.ZERO if at < 54 else Vector2(-1, 0.25).normalized() if lit else (keg - g.pos).normalized())
+		await _roll(Vector2.ZERO if at < go else Vector2(-1, 0.25).normalized() if lit else (keg - g.pos).normalized())
 
 
 func _boom() -> void:
@@ -311,7 +316,7 @@ func _circle() -> void:
 
 func _boss_here(from: Vector2, share: float) -> void:
 	g.t = maxf(g.t, 601)
-	if g.boss == null:
+	if g.boss == null or g.boss not in g.enemies:
 		g.boss = g.add("warden")
 	g.boss.pos = g.pos + from
 	g.boss.hp = g.boss_full() * share
@@ -404,6 +409,8 @@ func _win() -> void:
 			g.bot(true)
 			main.advance(DT)
 		await _still(1)
+	if g.state != Sim.State.WON:
+		print("FAIL she did not win")
 
 
 func _stay() -> void:
@@ -442,9 +449,22 @@ func _more() -> void:
 
 
 func _bye() -> void:
-	main.sim = Sim.new()
-	main.sim.hero = WITCH
+	var title := Sim.new()
+	main.sim = title
 	main.caption = "Free at lanternjack.jaybulb.com"
 	_shot()
+	while _far() < 0.45:
+		await _still(1)
+	# Go and lose to some bats.
+	var seen := at
+	main.caption = ""
+	_run(20, 2, {aura = 1})
+	_alone()
+	_crowd("bat", 150, g.pos + Vector2(-420, 0), 250)
+	at = seen
+	while _far() < 0.76:
+		await _roll(Vector2(1, sin(at / 60.0 * 3) * 0.3).normalized())
+	main.sim = title
+	main.caption = "Free at lanternjack.jaybulb.com"
 	while at < length:
 		await _still(1)

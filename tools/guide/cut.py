@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Puts the guide video together: the filmed shots, the voice, the witch's face cam, captions and zooms.
 uv run --with numpy tools/guide/cut.py FILMS OUT. FILMS holds a.mkv and a.log to d. Writes guide-1080p.mp4, guide-720p.mp4,
-guide.vtt, poster.png and sheet.png (a frame every five seconds, to look at)."""
+guide.vtt, poster.png and sheet.png (a frame every four seconds, to look at)."""
 import json, re, subprocess, sys
 from pathlib import Path
 import numpy as np
@@ -39,7 +39,7 @@ def phrases(text):
         if lines and len(lines[-1]) + len(p) < 25 and lines[-1][-1] == ",":
             lines[-1] += " " + p
             continue
-        words, n = p.split(), -(-len(p) // 31)
+        words, n = p.split(), -(-len(p) // 28)
         while words:  # long ones break into even pieces
             want, piece = len(" ".join(words)) / max(1, n), words.pop(0)
             while words and len(piece) + 1 + len(words[0]) <= max(want + 3, 12):
@@ -114,7 +114,7 @@ def pixels(grid, k):
     return a.repeat(k, 0).repeat(k, 1)
 
 
-def words(msg, k=4):
+def words(msg, k=5):
     """A caption: cream letters with a dark edge. Gives colours and where they are solid."""
     msg = msg.upper()
     letters = [FONT.get(c) for c in msg]
@@ -198,8 +198,10 @@ for line, part, start, count, says, wait, loud in plan:
                     texts[x] = words(x)
                 art, solid = texts[x]
                 pop = 6 if t - a < .05 else 0
-                lay(pic, art, (W - art.shape[1]) // 2 + 40, H - 78 + pop, solid)
+                lay(pic, art, (W - art.shape[1]) // 2 + 60, H - 84 + pop, solid)
         enc.stdin.write(pic.tobytes())
+        if line["id"] == "blight" and i == count // 2:
+            subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-i", "-", out / "poster.png"], input=pic.tobytes(), check=True)
         if (done + i) % (FPS * 4) == FPS * 2:
             sheet.append(pic[::3, ::3])
     dec.stdout.close(), dec.wait()
