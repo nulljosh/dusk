@@ -12,6 +12,8 @@ const FUSE := 0.55  # seconds a flare is in the air
 const CHARGE := 520.0  # the Warden's run, pixels a second
 const WARNING := 0.75  # seconds you get to react
 const BIG := 40.0  # radius from which an enemy skips the grid
+# A grid cell and the eight around it. Constant, so a full crowd builds no new lists to look around.
+const NEAR: Array[int] = [-65537, -65536, -65535, -1, 0, 1, 65535, 65536, 65537]
 
 
 class Enemy:
@@ -338,11 +340,10 @@ func _move_enemies(dt: float) -> void:
 			for b in bigs:
 				_apart(a, b)
 			var c := _cell(a.pos)
-			for row in [c - 65536, c, c + 65536]:
-				for k in [row - 1, row, row + 1]:
-					if grid.has(k):
-						for b: Enemy in grid[k]:
-							_apart(a, b)
+			for near in NEAR:
+				if grid.has(c + near):
+					for b: Enemy in grid[c + near]:
+						_apart(a, b)
 		var to := pos - a.pos
 		var d := to.length()
 		if d > far:
@@ -643,11 +644,10 @@ func _move_shots(dt: float) -> void:
 		for e in bigs:
 			_strike(s, e)
 		var c := _cell(s.pos)
-		for row in [c - 65536, c, c + 65536]:
-			for k in [row - 1, row, row + 1]:
-				if grid.has(k):
-					for e: Enemy in grid[k]:
-						_strike(s, e)
+		for near in NEAR:
+			if grid.has(c + near):
+				for e: Enemy in grid[c + near]:
+					_strike(s, e)
 		if s.life > 0:
 			keep.append(s)
 	shots = keep

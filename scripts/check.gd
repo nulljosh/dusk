@@ -212,3 +212,19 @@ func _rules() -> void:
 			g._fire(DT)
 			g._move_shots(DT)
 		want(e.hp < 110, "%s hurts" % i)
+
+	# The game's share of a frame only: with no window, nothing is drawn.
+	g = fresh()
+	g.quiet = true
+	g.lesson = true  # nothing spawns by itself and you cannot die
+	g.levels = {bolt = 6, nova = 6, aura = 6, blades = 6, boomerang = 6, flare = 6}
+	var spent := 0
+	for n in 120:
+		while g.enemies.size() < Sim.ENEMY_CAP:
+			var at := g.made
+			g.add("ghoul").pos = g.pos + Vector2.from_angle(at * 2.4) * (40 + at % Sim.ENEMY_CAP * 1.5)
+		var began := Time.get_ticks_usec()
+		g.step(DT)
+		spent += Time.get_ticks_usec() - began
+	var each := spent / 120.0 / 1000.0
+	want(each < DT * 1000, "a full crowd steps inside one frame (%.2f ms)" % each)
