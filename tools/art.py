@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Draws every sprite in Dusk. No dependencies: python3 tools/art.py
+"""Draws every sprite in Lantern Jack. No dependencies: python3 tools/art.py
 
 Writes art/*.png, icon.svg and scripts/atlas.gd. --brand also writes docs/brand, --preview DIR writes big copies to look at.
 Every sprite is original, drawn here as text or shapes with the 26 colours in PAL. One sprite pixel is always 3 screen pixels.
@@ -1359,26 +1359,39 @@ def write(g, msg, x, y, c):
 
 # --- Wordmark: DUSK as four blocks with the sunset falling through them. ---
 
-def wordmark():
-    g = Grid(92, 30)
-    bands = "ccyyyaaaaoooorrrrrwwwwvvvv"
-    letters = [
-        [[(0, 0), (12, 0), (19, 7), (19, 17), (12, 24), (0, 24)], [(7, 6), (10, 6), (13, 9), (13, 15), (10, 18), (7, 18)]],
-        [[(0, 0), (7, 0), (7, 16), (9, 18), (11, 18), (13, 16), (13, 0), (20, 0), (20, 18), (14, 24), (6, 24), (0, 18)]],
-        [[(6, 0), (19, 0), (19, 6), (8, 6), (7, 7), (7, 8), (8, 9), (14, 9), (20, 14), (20, 19), (15, 24), (0, 24), (0, 18), (12, 18), (13, 17), (13, 16), (12, 15), (5, 15), (0, 10), (0, 5)]],
-        [[(0, 0), (7, 0), (7, 8), (13, 0), (21, 0), (12.5, 11.5), (21, 24), (13, 24), (7, 15.5), (7, 24), (0, 24)]],
-    ]
-    x = 2
-    for solid, *holes in letters:
-        shape = Grid(92, 30)
-        move = lambda pts: [(a + x, b + 2) for a, b in pts]
-        shape.poly(move(solid), lambda _, yy: bands[yy - 2])
-        for h in holes:
-            shape.poly(move(h), ".")
-        g.px.update(shape.px)
-        x += 22
-    face = dict(g.px)
-    for (a, b) in face:  # a solid drop, one block deep
+# The name in blocks 18 wide, with the sunset falling through it.
+LETTERS = {
+    "L": [[(0, 0), (7, 0), (7, 18), (17, 18), (17, 24), (0, 24)]],
+    "A": [[(4, 0), (14, 0), (18, 5), (18, 24), (11, 24), (11, 17), (7, 17), (7, 24), (0, 24), (0, 5)], [(7, 6), (11, 6), (11, 11), (7, 11)]],
+    "N": [[(0, 0), (6, 0), (11, 9), (11, 0), (18, 0), (18, 24), (12, 24), (7, 15), (7, 24), (0, 24)]],
+    "T": [[(0, 0), (18, 0), (18, 6), (12.5, 6), (12.5, 24), (5.5, 24), (5.5, 6), (0, 6)]],
+    "E": [[(0, 0), (17, 0), (17, 6), (7, 6), (7, 9), (14, 9), (14, 15), (7, 15), (7, 18), (17, 18), (17, 24), (0, 24)]],
+    "R": [[(0, 0), (13, 0), (18, 5), (18, 11), (14.5, 14.5), (18, 24), (11, 24), (8, 16), (7, 16), (7, 24), (0, 24)], [(7, 6), (10, 6), (11, 7), (11, 9), (10, 10), (7, 10)]],
+    "J": [[(6, 0), (18, 0), (18, 19), (13, 24), (5, 24), (0, 19), (0, 15), (7, 15), (7, 17), (8, 18), (10, 18), (11, 17), (11, 6), (6, 6)]],
+    "C": [[(5, 0), (13, 0), (18, 5), (18, 9), (11, 9), (11, 7), (10, 6), (8, 6), (7, 7), (7, 17), (8, 18), (10, 18), (11, 17), (11, 15), (18, 15), (18, 19), (13, 24), (5, 24), (0, 19), (0, 5)]],
+    "K": [[(0, 0), (7, 0), (7, 8), (11, 0), (18, 0), (12, 11.5), (18, 24), (11, 24), (7, 16), (7, 24), (0, 24)]],
+}
+
+
+def wordmark(lines=("LANTERN", "JACK")):
+    bands, wide, high = "ccyyyaaaaoooorrrrrwwwwvvvv", max(map(len, lines)) * 20 + 2, 29 * len(lines) + 1
+    face = {}
+    for n, line in enumerate(lines):
+        x, y = (wide - len(line) * 20 + 2) // 2, 2 + n * 29
+        for ch in line:
+            if ch == " ":
+                x += 20
+                continue
+            shape = Grid(wide, high)
+            solid, *holes = LETTERS[ch]
+            shape.poly([(a + x, b + y) for a, b in solid], lambda _, yy, y=y: bands[yy - y])
+            for h in holes:
+                shape.poly([(a + x, b + y) for a, b in h], ".")
+            face.update(shape.px)
+            x += 20
+    g = Grid(wide, high)
+    g.px = dict(face)
+    for (a, b) in face:
         for d in (1, 2):
             if (a, b + d) not in face:
                 g.set(a, b + d, "k")
@@ -1559,30 +1572,31 @@ def orchard(w=520, h=300):
 # --- Icon: one face against one sun. 64 by 64. ---
 
 def icon():
+    """The setting sun, carved: Lantern Jack going down behind the hill."""
     g = Grid(64, 64)
-    sky(g, 46, 32, 29, "orrwwvvnnn", "ccyyyy")
-    for x, y in ((6, 6), (14, 13), (55, 5), (59, 17), (47, 9), (4, 22)):
+    sky(g, 40, 32, 31, "orrwwvvnnn", "oooooo")
+    for x, y in ((5, 6), (12, 15), (57, 5), (60, 19), (50, 3), (3, 25)):
         g.set(x, y, "c")
-    hill(g, 53, 2, .11, 2.2, "v", "V")
-    g2 = Grid(64, 64)
-    # body
-    g2.poly([(14, 64), (17, 54), (25, 49), (39, 49), (47, 54), (50, 64)], lambda x, y: "B" if x + y < 78 and x < 27 else "b")
-    # face
-    g2.poly([(19, 33), (45, 33), (45, 47), (41, 53), (23, 53), (19, 47)], lambda x, y: "t" if x > 41 or y < 36 else "p")
-    # beard
-    g2.poly([(19, 45), (24, 48), (40, 48), (45, 45), (44, 54), (38, 61), (32, 63), (26, 61), (20, 54)], lambda x, y: "T" if x > 40 or x + y > 94 else "c")
-    for x in (26, 37):  # eyes
-        g2.poly([(x, 38), (x + 4, 38), (x + 4, 46), (x, 46)], "k")
-        g2.poly([(x + 2, 39), (x + 4, 39), (x + 4, 41), (x + 2, 41)], "c")
-    # hat
-    g2.poly([(20, 30), (24, 18), (30, 9), (38, 5), (47, 6), (52, 11), (52, 16), (47, 13), (42, 14), (41, 19), (44, 30)],
-            lambda x, y: "q" if x < 27 + (18 - y) * .55 and y < 27 and x - (30 - y) * .5 < 22 else "B" if x < 37 else "b")
-    g2.poly([(19, 25), (43, 25), (45, 31), (18, 31)], lambda x, y: "y" if x < 27 else "a" if x < 39 else "o")
-    g2.poly([(29, 24), (36, 24), (36, 32), (29, 32)], "k")
-    g2.poly([(31, 26), (34, 26), (34, 30), (31, 30)], "c")
-    g2.poly([(7, 33), (12, 30), (52, 30), (57, 33), (57, 36), (50, 38), (14, 38), (7, 36)], lambda x, y: "q" if y < 32 and x < 30 or y < 31 and x < 38 else "B" if y < 35 - (x > 46) else "b")
-    g2.outline()
-    g.px.update({p: c for p, c in g2.px.items()})
+    cx, cy, rx, ry = 32, 37, 25.5, 20.5
+    g.poly([(29, 8), (37, 6), (39, 9), (35, 11), (36, 19), (28, 19)], lambda x, y: "G" if x < 32 else "g")  # stalk
+    for y in range(64):
+        for x in range(64):
+            u, v = (x + .5 - cx) / rx, (y + .5 - cy) / ry
+            if u * u + v * v > 1:
+                continue
+            band = "c" if v < -.72 and abs(u + .2) < .4 else "y" if v < -.1 else "a" if v < .62 else "o"
+            rib = min(abs(u - s * math.sqrt(max(0, 1 - v * v))) for s in (-.62, -.22, .22, .62))
+            g.set(x, y, {"c": "y", "y": "a", "a": "o", "o": "r"}[band] if rib < .035 else band)
+    face = Grid(64, 64)
+    left = [(12, 28), (17, 27), (28, 37), (27, 41), (18, 41), (13, 36)]
+    for pts in (left, [(64 - x, y) for x, y in left]):
+        face.poly(pts, "k")
+    face.poly([(30, 41), (34, 41), (35, 45), (29, 45)], "k")
+    face.poly([(11, 43), (18, 48), (22, 46), (25, 50), (30, 48), (34, 48), (39, 50), (42, 46), (46, 48), (53, 43), (50, 51), (44, 55), (41, 52), (37, 57), (27, 57), (23, 52), (20, 55), (14, 51)], "k")
+    g.px.update(face.px)
+    for x, y, w, h in ((20, 34, 4, 4), (40, 34, 4, 4)):  # somebody is in there
+        g.poly([(x, y), (x + w, y), (x + w, y + h), (x, y + h)], "c")
+    hill(g, 57, 2, .11, 2.2, "v", "V")
     return g
 
 
@@ -1671,7 +1685,7 @@ def brand(d):
     card = field(427, 214, bats=False)
     big = Grid(word.w * 2, word.h * 2)
     big.px = {(x * 2 + a, y * 2 + b): c for (x, y), c in word.px.items() for a in (0, 1) for b in (0, 1)}
-    put(card, big, 213, 74)
+    put(card, big, 213, 126)
     for n, f, x in (("bones", 0, 78), ("ghoul", 1, 104), ("brute", 0, 136), ("witch", 1, 182), ("mage", 0, 213), ("knight", 2, 244), ("brute", 1, 292), ("ghoul", 0, 322), ("bones", 1, 347)):
         put(card, SPRITES[n][f], x, 204)
     png(d / "social.png", card.w, card.h, look(card), 3)
@@ -1720,46 +1734,6 @@ def fit(path, g, w, h, scale):
     Path(path).write_bytes(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 6, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(raw, 9)) + chunk(b"IEND", b""))
 
 
-# Dusk is taken on Steam, so the game is called Lantern Jack there. Same blocks, same sunset, 18 wide.
-STEAM_LETTERS = {
-    "L": [[(0, 0), (7, 0), (7, 18), (17, 18), (17, 24), (0, 24)]],
-    "A": [[(4, 0), (14, 0), (18, 5), (18, 24), (11, 24), (11, 17), (7, 17), (7, 24), (0, 24), (0, 5)], [(7, 6), (11, 6), (11, 11), (7, 11)]],
-    "N": [[(0, 0), (6, 0), (11, 9), (11, 0), (18, 0), (18, 24), (12, 24), (7, 15), (7, 24), (0, 24)]],
-    "T": [[(0, 0), (18, 0), (18, 6), (12.5, 6), (12.5, 24), (5.5, 24), (5.5, 6), (0, 6)]],
-    "E": [[(0, 0), (17, 0), (17, 6), (7, 6), (7, 9), (14, 9), (14, 15), (7, 15), (7, 18), (17, 18), (17, 24), (0, 24)]],
-    "R": [[(0, 0), (13, 0), (18, 5), (18, 11), (14.5, 14.5), (18, 24), (11, 24), (8, 16), (7, 16), (7, 24), (0, 24)], [(7, 6), (10, 6), (11, 7), (11, 9), (10, 10), (7, 10)]],
-    "J": [[(6, 0), (18, 0), (18, 19), (13, 24), (5, 24), (0, 19), (0, 15), (7, 15), (7, 17), (8, 18), (10, 18), (11, 17), (11, 6), (6, 6)]],
-    "C": [[(5, 0), (13, 0), (18, 5), (18, 9), (11, 9), (11, 7), (10, 6), (8, 6), (7, 7), (7, 17), (8, 18), (10, 18), (11, 17), (11, 15), (18, 15), (18, 19), (13, 24), (5, 24), (0, 19), (0, 5)]],
-    "K": [[(0, 0), (7, 0), (7, 8), (11, 0), (18, 0), (12, 11.5), (18, 24), (11, 24), (7, 16), (7, 24), (0, 24)]],
-}
-
-
-def steam_word(lines=("LANTERN", "JACK")):
-    bands, wide, high = "ccyyyaaaaoooorrrrrwwwwvvvv", max(map(len, lines)) * 20 + 2, 29 * len(lines) + 1
-    face = {}
-    for n, line in enumerate(lines):
-        x, y = (wide - len(line) * 20 + 2) // 2, 2 + n * 29
-        for ch in line:
-            if ch == " ":
-                x += 20
-                continue
-            shape = Grid(wide, high)
-            solid, *holes = STEAM_LETTERS[ch]
-            shape.poly([(a + x, b + y) for a, b in solid], lambda _, yy, y=y: bands[yy - y])
-            for h in holes:
-                shape.poly([(a + x, b + y) for a, b in h], ".")
-            face.update(shape.px)
-            x += 20
-    g = Grid(wide, high)
-    g.px = dict(face)
-    for (a, b) in face:
-        for d in (1, 2):
-            if (a, b + d) not in face:
-                g.set(a, b + d, "k")
-    g.outline()
-    return g
-
-
 def grow(src, k):
     g = Grid(src.w * k, src.h * k)
     g.px = {(x * k + a, y * k + b): c for (x, y), c in src.px.items() for a in range(k) for b in range(k)}
@@ -1769,7 +1743,7 @@ def grow(src, k):
 def capsule(path, w, h, scale, title, top, cast=(), step=30, feet=8, tall=0):
     g = field(-(-w // scale), tall or -(-h // scale), bats=False)  # `tall`: a slice from the middle of a taller scene
     if title:
-        big = grow(steam_word(), title)
+        big = grow(wordmark(), title)
         put(g, big, g.w // 2, top + big.h)
     for i, (n, f, size) in enumerate(cast):
         put(g, grow(SPRITES[n][f], size), round(g.w / 2 + (i - (len(cast) - 1) / 2) * step), g.h - feet)
@@ -1785,7 +1759,7 @@ def steam(d):
     capsule(d / "vertical_748x896.png", 748, 896, 2, 2, 40, (("witch", 1, 2), ("mage", 0, 2), ("elite", 0, 4), ("knight", 2, 2), ("ranger", 0, 2)), 76, 20)
     capsule(d / "library_600x900.png", 600, 900, 2, 2, 40, (("witch", 1, 2), ("elite", 0, 4), ("knight", 2, 2)), 100, 24)
     capsule(d / "hero_3840x1240.png", 3840, 1240, 6, 0, 0, (("ghoul", 1, 1), ("brute", 0, 1)) + team + (("brute", 1, 1), ("ghoul", 0, 1)), 66, 14)
-    word = steam_word()
+    word = wordmark()
     clear = Grid(160, 64)
     put(clear, word, 80, 62)
     fit(d / "logo_1280x512.png", clear, 1280, 512, 8)
@@ -1815,10 +1789,9 @@ def main():
         fx += len(rows[0]) + 1
     png(ROOT / "art/font.png", fx, 6, lambda x, y: (255, 255, 255, 255 if (x, y) in fpx else 0))
 
-    word, art, ico = wordmark(), field(), icon()
-    png(ROOT / "art/wordmark.png", word.w, word.h, look(word))
-    long = steam_word(("LANTERN JACK",))
-    png(ROOT / "art/wordmark_steam.png", long.w, long.h, look(long))
+    word, long, art, ico = wordmark(), wordmark(("LANTERN JACK",)), field(), icon()
+    png(ROOT / "art/wordmark.png", long.w, long.h, look(long))
+    png(ROOT / "art/wordmark_tall.png", word.w, word.h, look(word))  # in two lines, for phones and boxes
     png(ROOT / "art/title.png", art.w, art.h, look(art))
     wet = marsh()
     png(ROOT / "art/title_marsh.png", wet.w, wet.h, look(wet))

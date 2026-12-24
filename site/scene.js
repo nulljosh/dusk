@@ -26,6 +26,25 @@
     g.save(); g.beginPath(); g.rect(0, 0, 9999, Math.round(y - r * .55)); g.clip(); oval(g, x, y, r, r, P.c, H); g.restore();
     for (let i = 0; i < 6; i++) { const at = Math.round(y - r * .1 + i * r * .17); g.save(); g.beginPath(); g.rect(0, at, 9999, 1 + (i >> 1)); g.clip(); oval(g, x, y, r, r, behind, H); g.restore(); }
   }
+  // The setting sun, carved. Same face as the icon, in units of its own size. It looks at your pointer.
+  function carve(g, pts, colour, H) {
+    const ys = pts.map(p => p[1]); g.fillStyle = colour;
+    for (let r = Math.max(0, Math.ceil(Math.min(...ys))); r < Math.min(H, Math.max(...ys)); r++) {
+      const at = []; pts.forEach(([ax, ay], i) => { const [bx, by] = pts[(i + 1) % pts.length]; if (ay > r !== by > r) at.push(ax + (r - ay) / (by - ay) * (bx - ax)); });
+      at.sort((a, b) => a - b); for (let i = 0; i + 1 < at.length; i += 2) g.fillRect(Math.round(at[i]), r, Math.max(1, Math.round(at[i + 1]) - Math.round(at[i])), 1);
+    }
+  }
+  const EYE = [[-.8, -.45], [-.6, -.5], [-.16, 0], [-.2, .2], [-.55, .2], [-.76, -.05]], MOUTH = [[-.84, .3], [-.56, .55], [-.4, .45], [-.28, .65], [-.08, .55], [.08, .55], [.28, .65], [.4, .45], [.56, .55], [.84, .3], [.72, .7], [.48, .88], [.36, .74], [.2, .98], [-.2, .98], [-.36, .74], [-.48, .88], [-.72, .7]];
+  function lantern(g, x, y, r, H, look, blink) {
+    const w = r * 1.22, to = ([a, b]) => [x + a * w, y + b * r];
+    carve(g, [[-.12, -1.42], [.2, -1.5], [.28, -1.36], [.12, -1.28], [.16, -.9], [-.16, -.9]].map(to), "#2f7f5c", H);
+    oval(g, x, y, w, r, P.a, H);
+    for (const [from, c] of [[-1, P.c], [-.72, P.y], [.1, P.a]]) { g.save(); g.beginPath(); g.rect(0, Math.round(y + from * r), 9999, Math.ceil((from < -.8 ? .28 : from < 0 ? .82 : 1) * r)); g.clip(); oval(g, x, y, w, r, c, H); g.restore(); }
+    g.fillStyle = P.o; for (const k of [-.64, -.22, .22, .64]) for (let i = Math.ceil(-r); i < r; i++) g.fillRect(Math.round(x + k * w * Math.sqrt(Math.max(0, 1 - (i / r) ** 2))), Math.round(y + i), Math.max(1, Math.round(r * .035)), 1);
+    const flip = p => p.map(([a, b]) => [-a, b]);
+    for (const p of [EYE, flip(EYE), [[-.07, .24], [.07, .24], [.12, .4], [-.12, .4]], MOUTH]) carve(g, p.map(to), P.k, H);
+    if (!blink) for (const side of [-1, 1]) { const e = Math.max(2, Math.round(r * .14)); g.fillStyle = P.c; g.fillRect(Math.round(x + side * w * .44 + look[0] * r * .11 - e / 2), Math.round(y - r * .06 + look[1] * r * .09 - e / 2), e, e); }
+  }
   const lift = (x, seed) => Math.sin(x * .021 + seed) * 5 + Math.sin(x * .053 + seed * 2.1) * 2;
   function hill(g, W, H, base, slide, colour, seed) {
     g.fillStyle = colour;
@@ -67,14 +86,15 @@
   const tally = document.getElementById("tally");
   const hero = document.querySelector(".hero");
   if (hero) stage(hero, lamp => {
-    let t = 0, slide = 0, next = 0, turn = 0, burned = 0, foes = [], bits = [], shots = [], cool = 0;
+    let t = 0, slide = 0, next = 0, turn = 0, eyes = [0, 0], burned = 0, foes = [], bits = [], shots = [], cool = 0;
     const burst = f => { f.dead = true; for (let i = 0; i < 7; i++) bits.push({x: f.x, y: f.y - 7, a: i / 7 * TAU, v: rnd(16, 38), t: 0, c: pick([P.y, P.a, P.o])}); bits.push({x: f.x, y: f.y, t: 0, puff: true}, {x: f.x, y: f.y, t: 0, gem: true}); };
     return (g, W, H, dt) => {
       t += dt; slide += 17 * dt;
-      const ground = Math.round(H * .84), hx = Math.round(W * (W < 200 ? .72 : .66)), R = Math.min(W * .16, H * .24), sx = W / 2, sy = H * .67 + Math.sin(t * .12) * 3;
+      const ground = Math.round(H * .84), hx = Math.round(W * (W < 280 ? .72 : .8)), wide = W > 280, R = wide ? Math.min(W * .17, H * .27) : Math.min(W * .28, H * .12), sx = wide ? W * .7 : W / 2, sy = H * (wide ? .4 : .585) + Math.sin(t * .4) * 2;
+      const want = lamp.in ? [(lamp.x - sx) / W * 2.4, (lamp.y - sy) / H * 2.4] : [Math.sin(t * .5) * .8, .5]; eyes = eyes.map((v, i) => v + (Math.max(-1, Math.min(1, want[i])) - v) * Math.min(1, dt * 6));
       g.fillStyle = P.n; g.fillRect(0, 0, W, H);
       [[P.v, 5.4], [P.w, 4], [P.r, 2.95], [P.o, 2.05], [P.a, 1.38]].forEach(([c, k], i) => oval(g, sx, sy, R * k * (1 + Math.sin(t * .5 - i * .7) * .012) * 1.25, R * k * .82, c, H));
-      sun(g, sx, sy, R, H, P.a);
+      lantern(g, sx, sy, R, H, eyes, t % 5.3 < .12);
       hill(g, W, H, H * .69, slide * .16, P.w, 1); row(g, W, H * .69, slide * .16, 1, 330, ["tower", "tree"], P.w);
       hill(g, W, H, H * .77, slide * .42, P.v, 3); row(g, W, H * .77, slide * .42, 3, 92, ["tree", "fruit", "tree", "fence"], P.v);
       hill(g, W, H, ground - 6, slide, P.n, 5); row(g, W, ground - 6, slide, 5, 71, ["grave", "cross", "fence", "grave"], P.n);

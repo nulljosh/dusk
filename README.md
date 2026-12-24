@@ -1,18 +1,19 @@
-<img src="icon.svg" width="96" height="96" alt="Dusk icon: a mage in front of the setting sun">
+<img src="icon.svg" width="96" height="96" alt="Lantern Jack icon: the setting sun, carved like a pumpkin">
 
-# Dusk
+# Lantern Jack
 
-![version](https://img.shields.io/badge/version-v3.0.0-blue) [![check](https://github.com/nulljosh/dusk/actions/workflows/check.yml/badge.svg)](https://github.com/nulljosh/dusk/actions/workflows/check.yml) ![license](https://img.shields.io/badge/license-Apache%202.0-green)
+![version](https://img.shields.io/badge/version-v3.1.0-blue) [![check](https://github.com/nulljosh/lantern-jack/actions/workflows/check.yml/badge.svg)](https://github.com/nulljosh/lantern-jack/actions/workflows/check.yml) ![license](https://img.shields.io/badge/license-Apache%202.0-green)
 
-A small survivors game. You move, your weapons fire on their own, and the crowd keeps growing. Last ten minutes, kill the boss, and let the sun out.
+A small survivors game. You move, your weapons fire on their own, and the crowd keeps growing. Last ten minutes, kill the boss, and let the sun out. Next stop: Steam.
 
-<img src="docs/brand/play.gif" width="720" alt="Dusk being played: a growing crowd, then the Warden, the Ferryman and the Old Tree">
+<img src="docs/brand/play.gif" width="720" alt="Lantern Jack being played: a growing crowd, then the Warden, the Ferryman and the Old Tree">
 
-**[Play it at dusk.jaybulb.com](https://dusk.jaybulb.com)** or [download it](https://github.com/nulljosh/dusk/releases/latest) for Mac, Windows or Linux. Free, no ads, no account.
+**[Play it at lanternjack.jaybulb.com](https://lanternjack.jaybulb.com)** or [download it](https://github.com/nulljosh/lantern-jack/releases/latest) for Mac, Windows or Linux. Free, no ads, no account.
 
 - **Three fields:** the Field, the Marsh and the Orchard, each with its own crowd and boss
 - **Five heroes:** Mage, Knight, Witch, Ranger and Monk, each with a first weapon of their own
 - **Seven weapons:** get one to level 5, own its partner, and it can evolve
+- **Sixteen deeds:** from lasting five minutes to winning with almost nothing left
 
 ## Controls
 

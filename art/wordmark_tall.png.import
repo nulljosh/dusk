@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://hjm1fxdjuxx4"
-path="res://.godot/imported/wordmark_steam.png-c7aefe23fce43012f42ba49aa88a34ad.ctex"
+uid="uid://dojfpq21ihnm7"
+path="res://.godot/imported/wordmark_tall.png-8109bf32886a9b8317b0cad92d019955.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/wordmark_steam.png"
-dest_files=["res://.godot/imported/wordmark_steam.png-c7aefe23fce43012f42ba49aa88a34ad.ctex"]
+source_file="res://art/wordmark_tall.png"
+dest_files=["res://.godot/imported/wordmark_tall.png-8109bf32886a9b8317b0cad92d019955.ctex"]
 
 [params]
 

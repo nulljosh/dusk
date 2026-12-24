@@ -1,4 +1,4 @@
-// dusk.jaybulb.com is static files. This only runs for /film/*: Safari asks for byte ranges before it plays a video.
+// lanternjack.jaybulb.com is static files. This only runs for /film/*: Safari asks for byte ranges before it plays a video.
 export default {
   async fetch(req, env) {
     const res = await env.ASSETS.fetch(req);

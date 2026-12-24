@@ -53,7 +53,6 @@ func fresh() -> Sim:
 ## Parts share nothing, so CI runs them side by side: pad (below), rules, replay, mage, knight, witch, ranger, monk, marsh, orchard. No part means all of them.
 func run(part := "") -> int:
 	var all := part == ""
-	print("NAME ", "Lantern Jack" if OS.has_feature("steam") else "Dusk")
 	if all or part == "rules":
 		_rules()
 	if all or part == "replay":

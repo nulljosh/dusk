@@ -16,28 +16,16 @@ jobs:
       - name: Build
         run: |
           mkdir -p build/windows build/linux build/web
-          ./godot-bin --headless --path . --export-release macOS build/Dusk-mac.zip 2>&1 | tee export.log
-          ./godot-bin --headless --path . --export-release Windows build/windows/Dusk.exe 2>&1 | tee -a export.log
-          ./godot-bin --headless --path . --export-release Linux build/linux/Dusk.x86_64 2>&1 | tee -a export.log
+          ./godot-bin --headless --path . --export-release macOS build/LanternJack-mac.zip 2>&1 | tee export.log
+          ./godot-bin --headless --path . --export-release Windows build/windows/LanternJack.exe 2>&1 | tee -a export.log
+          ./godot-bin --headless --path . --export-release Linux build/linux/LanternJack.x86_64 2>&1 | tee -a export.log
           ./godot-bin --headless --path . --export-release Web build/web/index.html 2>&1 | tee -a export.log
           gzip -9 -c build/web/index.wasm > build/web/index.wasm.bin && rm build/web/index.wasm  # the host takes files up to 25 MB
           if grep -E "SCRIPT ERROR|export.*failed" export.log; then exit 1; fi
-          (cd build/windows && zip -q ../Dusk-windows.zip Dusk.exe) && (cd build/linux && zip -q ../Dusk-linux.zip Dusk.x86_64)
+          (cd build/windows && zip -q ../LanternJack-windows.zip LanternJack.exe) && (cd build/linux && zip -q ../LanternJack-linux.zip LanternJack.x86_64)
           ls -la build
       - name: The built game passes its own check
-        run: build/linux/Dusk.x86_64 --headless -- --check rules | tee built.log && grep -q "CHECK DONE 0 failed" built.log
-      - name: The Steam build, called Lantern Jack
-        run: |
-          sed -i 's/^config\/name="Dusk"/config\/name="Lantern Jack"/' project.godot
-          sed -i 's/^runnable=true/runnable=true\ncustom_features="steam"/; s/product_name="Dusk"/product_name="Lantern Jack"/' export_presets.cfg
-          mkdir -p build/steam/mac build/steam/windows build/steam/linux
-          ./godot-bin --headless --path . --export-release macOS build/steam/mac/LanternJack.zip 2>&1 | tee steam.log
-          ./godot-bin --headless --path . --export-release Windows build/steam/windows/LanternJack.exe 2>&1 | tee -a steam.log
-          ./godot-bin --headless --path . --export-release Linux build/steam/linux/LanternJack.x86_64 2>&1 | tee -a steam.log
-          if grep -E "SCRIPT ERROR|export.*failed" steam.log; then exit 1; fi
-          build/steam/linux/LanternJack.x86_64 --headless -- --check name | tee name.log && grep -q "^NAME Lantern Jack" name.log
-      - uses: actions/upload-artifact@v4
-        with: { name: steam, path: build/steam }
+        run: build/linux/LanternJack.x86_64 --headless -- --check rules | tee built.log && grep -q "CHECK DONE 0 failed" built.log
       - uses: actions/upload-artifact@v4
         with: { name: apps, path: "build/*.zip" }
       - uses: actions/upload-artifact@v4
@@ -49,8 +37,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: Windows, os: windows-2025, zip: Dusk-windows.zip, game: ./Dusk.exe }
-          - { name: Linux, os: ubuntu-24.04, zip: Dusk-linux.zip, game: 'xvfb-run -a -s "-screen 0 1280x800x24" ./Dusk.x86_64' }
+          - { name: Windows, os: windows-2025, zip: LanternJack-windows.zip, game: ./LanternJack.exe }
+          - { name: Linux, os: ubuntu-24.04, zip: LanternJack-linux.zip, game: 'xvfb-run -a -s "-screen 0 1280x800x24" ./LanternJack.x86_64' }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     defaults: { run: { shell: bash } }
@@ -86,11 +74,11 @@ jobs:
         if: runner.os == 'Windows' && !cancelled()
         shell: pwsh
         run: |
-          $v = (Get-Item Dusk.exe).VersionInfo
+          $v = (Get-Item LanternJack.exe).VersionInfo
           "$($v.ProductName) $($v.ProductVersion)"
           Add-Type -AssemblyName System.Drawing
-          [System.Drawing.Icon]::ExtractAssociatedIcon("$PWD\Dusk.exe").ToBitmap().Save("$PWD\shots\icon.png")
-          if ($v.ProductName -ne 'Dusk') { exit 1 }
+          [System.Drawing.Icon]::ExtractAssociatedIcon("$PWD\LanternJack.exe").ToBitmap().Save("$PWD\shots\icon.png")
+          if ($v.ProductName -ne 'Lantern Jack') { exit 1 }
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: "opens-${{ matrix.name }}", path: "shots\n*.log" }
@@ -105,7 +93,7 @@ jobs:
         with: { name: apps, path: build }
       - env: { GH_TOKEN: "${{ github.token }}" }
         run: |
-          gh release view "$GITHUB_REF_NAME" || gh release create "$GITHUB_REF_NAME" --title "Dusk ${GITHUB_REF_NAME#v}" --generate-notes
+          gh release view "$GITHUB_REF_NAME" || gh release create "$GITHUB_REF_NAME" --title "Lantern Jack ${GITHUB_REF_NAME#v}" --generate-notes
           # Never over a file that is already there: the Mac zip may be the one signed on Joshua's Mac.
           have=$(gh release view "$GITHUB_REF_NAME" --json assets --jq '.assets[].name')
           for f in build/*.zip; do echo "$have" | grep -qx "$(basename "$f")" || gh release upload "$GITHUB_REF_NAME" "$f"; done

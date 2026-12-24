@@ -1,4 +1,4 @@
-name = "dusk"
+name = "lanternjack"
 compatibility_date = "2025-01-01"
 main = "worker.js"
 
@@ -8,7 +8,7 @@ binding = "ASSETS"
 run_worker_first = ["/film/*"]
 
 [[routes]]
-pattern = "dusk.jaybulb.com"
+pattern = "lanternjack.jaybulb.com"
 custom_domain = true
 
 [observability]

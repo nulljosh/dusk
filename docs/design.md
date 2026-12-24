@@ -1,4 +1,4 @@
-# Dusk design system
+# Lantern Jack design system
 
 One idea runs through everything: **the sun is going down, and you are the lamp.** Yours is warm light. Theirs is colour in the dark.
 

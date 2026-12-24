@@ -7,7 +7,11 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     strategy:
-      matrix: { cut: [trailer, run] }
+      fail-fast: false
+      matrix:
+        include:
+          - { cut: trailer, flags: "--film trailer" }
+          - { cut: run, flags: "--film run" }
     steps:
       - uses: actions/checkout@v4
       - name: Tools, tried again if the mirror hangs
@@ -23,10 +27,36 @@ jobs:
           mkdir -p build
           # The movie writer records at the project's own size. Film at 720p, then double every pixel exactly.
           sed -i 's/viewport_height=800/viewport_height=720/' project.godot && grep -q "viewport_height=720" project.godot
-          xvfb-run -s "-screen 0 1920x1080x24" ./godot-bin --path . --audio-driver Dummy --fixed-fps 60 --write-movie "$PWD/build/film.avi" -- --film ${{ matrix.cut }} 2>&1 | tee film.log
+          xvfb-run -s "-screen 0 1920x1080x24" ./godot-bin --path . --audio-driver Dummy --fixed-fps 60 --write-movie "$PWD/build/film.avi" -- ${{ matrix.flags }} 2>&1 | tee film.log
           if grep -E "SCRIPT ERROR|SHADER ERROR|^FAIL" film.log; then exit 1; fi
           grep -q "FILM DONE" film.log
-          ffmpeg -loglevel error -y -i build/film.avi -vf scale=2560:1440:flags=neighbor -c:v libx264 -preset medium -crf 21 -pix_fmt yuv420p -c:a aac -b:a 160k -movflags +faststart build/dusk-${{ matrix.cut }}.mp4
-          ffprobe -v error -show_entries format=duration,size -of csv=p=0 build/dusk-${{ matrix.cut }}.mp4
+          ffmpeg -loglevel error -y -i build/film.avi -vf scale=2560:1440:flags=neighbor -c:v libx264 -preset medium -crf 21 -pix_fmt yuv420p -c:a aac -b:a 160k -movflags +faststart build/lanternjack-${{ matrix.cut }}.mp4
+          # Steam plays at most 1080p. Up by three, then down by two, keeps every pixel the same size.
+          if [ ${{ matrix.cut }} = trailer ]; then ffmpeg -loglevel error -y -i build/film.avi -vf "scale=3840:2160:flags=neighbor,scale=1920:1080:flags=area" -c:v libx264 -preset medium -crf 16 -pix_fmt yuv420p -c:a aac -b:a 192k -movflags +faststart build/lanternjack-1080p.mp4; fi
+          ffprobe -v error -show_entries format=duration,size -of csv=p=0 build/lanternjack-${{ matrix.cut }}.mp4
       - uses: actions/upload-artifact@v4
         with: { name: "film-${{ matrix.cut }}", path: "build/*.mp4" }
+  store:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tools, tried again if the mirror hangs
+        timeout-minutes: 5
+        run: |
+          for try in 1 2 3; do
+            sudo timeout 90 sh -c "apt-get update -qq && apt-get install -y -qq xvfb libgl1-mesa-dri ffmpeg >/dev/null" && exit 0
+          done
+          exit 1
+      - run: sh tools/godot_ci.sh
+      - name: Pictures for the Steam page, 2560 by 1440
+        run: |
+          sed -i 's/viewport_height=800/viewport_height=720/' project.godot && grep -q "viewport_height=720" project.godot
+          xvfb-run -s "-screen 0 1280x720x24" ./godot-bin --path . --audio-driver Dummy --fixed-fps 60 -- --store "$PWD/build/raw" 2>&1 | tee store.log
+          if grep -E "SCRIPT ERROR|SHADER ERROR" store.log; then exit 1; fi
+          grep -q "SHOTS DONE" store.log
+          mkdir -p build/store
+          for f in build/raw/*.png; do ffmpeg -loglevel error -y -i "$f" -vf scale=2560:1440:flags=neighbor "build/store/$(basename "$f")"; done
+          ls -la build/store
+      - uses: actions/upload-artifact@v4
+        with: { name: store, path: build/store }

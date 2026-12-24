@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Turns the game's letters into site/dusk.woff2. uv run --with fonttools --with brotli tools/font.py"""
+"""Turns the game's letters into site/lantern.woff2. uv run --with fonttools --with brotli tools/font.py"""
 from pathlib import Path
 from fontTools.fontBuilder import FontBuilder
 from fontTools.pens.ttGlyphPen import TTGlyphPen
@@ -35,9 +35,9 @@ for c, rows in FONT.items():
 cmap[0x2019] = cmap[ord("'")]
 f = FontBuilder(8 * U, isTTF=True)
 f.setupGlyphOrder(list(glyphs)), f.setupCharacterMap(cmap), f.setupGlyf(glyphs), f.setupHorizontalMetrics(widths)
-f.setupHorizontalHeader(ascent=7 * U, descent=-U), f.setupNameTable({"familyName": "Dusk", "styleName": "Regular"})
+f.setupHorizontalHeader(ascent=7 * U, descent=-U), f.setupNameTable({"familyName": "Lantern", "styleName": "Regular"})
 f.setupOS2(sTypoAscender=7 * U, sTypoDescender=-U, usWinAscent=7 * U, usWinDescent=U, sCapHeight=6 * U), f.setupPost()
 f.font.flavor = "woff2"
-out = Path(__file__).resolve().parent.parent / "site/dusk.woff2"
+out = Path(__file__).resolve().parent.parent / "site/lantern.woff2"
 f.save(out)
 print(len(glyphs), "letters,", out.stat().st_size, "bytes")

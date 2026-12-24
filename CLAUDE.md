@@ -1,4 +1,6 @@
-# Dusk
+# Lantern Jack
+
+Called Dusk until 3.1 (2026-12-23), because DUSK is a hit shooter on Steam. dusk.jaybulb.com sends people on. The save section is still `dusk`, so old saves load.
 
 Survivors game in Godot 4.7 (GL Compatibility), no plugins. The first version was Swift and SpriteKit; it is in git history at v0.1.0.
 
@@ -8,7 +10,7 @@ Survivors game in Godot 4.7 (GL Compatibility), no plugins. The first version wa
 - After any change: `--check` (parts: pad, rules, replay, mage, knight, witch, ranger, marsh), then look at the `shots` artifact from the check workflow.
 - No renders on the 8 GB iMac. Headless only, through `../vancouvervice/tools/vv_guard.sh`. Pictures come from the check workflow on any branch, films from `gh workflow run film.yml --ref BRANCH`, crowd timing from `bench.yml` the same way.
 - The bot, check and film never touch saves (`filming`).
-- After Joshua plays, read `~/Library/Application Support/Dusk/runs.log`: one line a run, with the time, build, killer and frame rate (`crowd_fps` is the lowest with 250 or more enemies alive, 0 if there never were that many).
+- After Joshua plays, read `~/Library/Application Support/Lantern Jack/runs.log`: one line a run, with the time, build, killer and frame rate (`crowd_fps` is the lowest with 250 or more enemies alive, 0 if there never were that many).
 - Balance lives in `Sim.add` (enemy health), `xp_needed` and `_spawn`.
 - Release: bump `config/version` in `project.godot`, the versions in `export_presets.cfg` and the README badge, then push a `v*` tag.
-- Site: `site/`, live at dusk.jaybulb.com. Deploy with `cd site && wrangler deploy`. Headline font is made by `tools/font.py`.
+- Site: `site/`, live at lanternjack.jaybulb.com. Deploy with `sh tools/site_deploy.sh`: it fetches the browser game and the trailer from GitHub first, since neither is in git. Headline font is made by `tools/font.py`.

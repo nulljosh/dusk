@@ -111,7 +111,7 @@ func play(m: Node2D, kind: String) -> void:
 		print("cut %s %s: %s, %d enemies" % [Rules.FIELDS[c[0]].name, Rules.stamp(c[1]), Sim.State.keys()[g.state], g.enemies.size()])
 	if trailer:
 		main.sim = Sim.new()
-		main.caption = "Wishlist it on Steam" if main.steam else "Free at dusk.jaybulb.com"
+		main.caption = "Free at lanternjack.jaybulb.com"
 		for i in 200:
 			await frame()
 	print("FILM DONE")
@@ -135,12 +135,6 @@ func shots(m: Node2D, dir: String) -> void:
 		await snap(dir + "/splash_%d.png" % (t * 10))
 	main.screen = "main"
 	await snap(dir + "/menu.png")
-	if main.steam:  # only the name differs
-		main.screen = "hero"
-		await snap(dir + "/title.png")
-		print("SHOTS DONE")
-		main.get_tree().quit()
-		return
 	main.teach()
 	main.lesson.moved = 9.0
 	for i in 40:
@@ -181,38 +175,8 @@ func shots(m: Node2D, dir: String) -> void:
 	main.almanac = false
 	var g: Sim
 	for n in SCENES.size():
-		var scene: Array = SCENES[n]
-		var t: float = scene[0]
-		g = _start(n + 1, scene[1])
-		g.field = scene[5] if scene.size() > 5 else 0
-		# Start a little early with a likely build, and let the crowd arrive. The bot cannot die here.
-		g.t = maxf(0, t - 25)
-		g.elites = int(g.t / 120)
-		g.level = scene[2]
-		g.levels = scene[3].duplicate()
-		main.sim = g
-		main.new_run()
-		g.quiet = false
-		while g.t < t:
-			_nudge(g)
-			main.animate(DT)
-		g.add_keg(g.pos + Vector2(170, 90))
-		if t > Sim.RUN_LENGTH:
-			g.boss.pos = g.pos + Vector2(250, -60)
-			g.boss.hp = g.boss_full() * 0.7
-			g.plan = scene[4]
-			g.plan_t = 0.4
-			g.plan_dir = (g.pos - g.boss.pos).normalized()
-			if scene[4] in ["ring", "spiral", "drag"]:
-				g.plan_t = 0.05
-		while g.state == Sim.State.LEVEL_UP:
-			g.bot(true)
-		g.quiet = false
-		for i in (70 if scene[4] in ["spiral", "roots"] else 24) if t > Sim.RUN_LENGTH else 12:
-			_nudge(g)
-			main.animate(DT)
-		g.quiet = true
-		await snap("%s/%s_%03d.png" % [dir, ["field", "marsh", "orchard"][g.field], t])
+		g = _stage(n)
+		await snap("%s/%s_%03d.png" % [dir, ["field", "marsh", "orchard"][g.field], SCENES[n][0]])
 	g.state = Sim.State.PAUSED
 	await snap(dir + "/paused.png")
 	g.state = Sim.State.WON
@@ -229,6 +193,62 @@ func shots(m: Node2D, dir: String) -> void:
 	g.state = Sim.State.DEAD
 	main.gain = 12
 	await snap(dir + "/dead.png")
+	print("SHOTS DONE")
+	main.get_tree().quit()
+
+
+## Puts one of the SCENES on screen, a moment into the action.
+func _stage(n: int) -> Sim:
+	var scene: Array = SCENES[n]
+	var t: float = scene[0]
+	var g := _start(n + 1, scene[1])
+	g.field = scene[5] if scene.size() > 5 else 0
+	# Start a little early with a likely build, and let the crowd arrive. The bot cannot die here.
+	g.t = maxf(0, t - 25)
+	g.elites = int(g.t / 120)
+	g.level = scene[2]
+	g.levels = scene[3].duplicate()
+	main.sim = g
+	main.new_run()
+	g.quiet = false
+	while g.t < t:
+		_nudge(g)
+		main.animate(DT)
+	g.add_keg(g.pos + Vector2(170, 90))
+	if t > Sim.RUN_LENGTH:
+		g.boss.pos = g.pos + Vector2(250, -60)
+		g.boss.hp = g.boss_full() * 0.7
+		g.plan = scene[4]
+		g.plan_t = 0.4
+		g.plan_dir = (g.pos - g.boss.pos).normalized()
+		if scene[4] in ["ring", "spiral", "drag"]:
+			g.plan_t = 0.05
+	while g.state == Sim.State.LEVEL_UP:
+		g.bot(true)
+	g.quiet = false
+	for i in (70 if scene[4] in ["spiral", "roots"] else 24) if t > Sim.RUN_LENGTH else 12:
+		_nudge(g)
+		main.animate(DT)
+	g.quiet = true
+	return g
+
+
+## What goes on the shop page: the crowd, the three bosses, and the choice of cards.
+func store(m: Node2D, dir: String) -> void:
+	main = m
+	DirAccess.make_dir_recursive_absolute(dir)
+	await frame()
+	main.view = main.get_viewport_rect().size
+	main.set_process(false)
+	for n in [3, 6, 9, 10, 14, 15]:
+		var g := _stage(n)
+		await snap("%s/store_%02d.png" % [dir, n])
+		if n == 3:
+			g.state = Sim.State.LEVEL_UP
+			g.offers = ["bell", "blades", "haste"]
+			g.levels.blades = 5
+			g.levels.boots = 1
+			await snap(dir + "/store_cards.png")
 	print("SHOTS DONE")
 	main.get_tree().quit()
 

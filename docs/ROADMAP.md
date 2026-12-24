@@ -1,4 +1,4 @@
-# Dusk roadmap
+# Lantern Jack roadmap
 
 Steps, not dates. Up to 10, each number is a release. After that each number is one thing a player would notice, and players get to change the order.
 
@@ -9,7 +9,7 @@ Out now: 1 the Field, 2 the Marsh, 3 the Orchard, the Monk and the browser versi
 
 ## 4: Steam
 Done when a stranger can buy or install it from Steam and nothing feels missing.
-- [x] Lantern Jack on the title screen, window and icon of the Steam build
+- [x] One name everywhere: Dusk is now Lantern Jack
 - [x] Achievements, kept by the game so they work without Steam too: sixteen deeds in the almanac
 - [ ] The same sixteen on Steam, once there is an app to add them to
 - [x] Saves in one place that Steam Cloud can copy
@@ -160,9 +160,9 @@ Past 100, each hundred is one big promise. The steps inside get written when we 
 | 300 | **A living night.** The field remembers what everyone did there |
 | 400 | **Made to measure.** A run built for how you play, fair every time |
 | 500 | **The other games.** Same world, new kinds of play: a puzzle game, a farm, a racer |
-| 600 | **The maker.** The tools behind Dusk, good enough to make a different game |
+| 600 | **The maker.** The tools behind Lantern Jack, good enough to make a different game |
 | 700 | **Everywhere.** Any screen, any age, any language, no account |
-| 800 | **The school.** Learn to draw, write music and code by adding to Dusk |
+| 800 | **The school.** Learn to draw, write music and code by adding to Lantern Jack |
 | 900 | **Handed over.** Players run it, with a plan for keeping it alive without us |
 | 1000 | **Dawn.** Finished. One last field, and the sun stays up |
 

@@ -5,7 +5,7 @@ Nothing here has been sent to Valve. Sizes and rules were read from Valve's own 
 ## Name
 Lantern Jack (the pumpkin monster in the game). Steam's search showed no game called that on 2026-12-23. Trademarks have not been checked.
 
-Why not Dusk. Checked on 2026-12-23: DUSK (2018) is a hit shooter with over 22,000 reviews and a spin-off, and Dusk Survivors, in our own genre, is marked coming soon. The site and downloads can stay Dusk; only the Steam page and its banners use the other name.
+It was called Dusk until 3.1. DUSK (2018) is a hit shooter with over 22,000 reviews, and Dusk Survivors, in our own genre, is marked coming soon.
 
 ## Short description (300 characters at most)
 Night is coming and you are outside. Move, and your weapons do the rest. Pick upgrades, evolve them, and hold out for ten minutes against a crowd that never stops growing. Then kill the Warden and let the sun back in.
@@ -35,7 +35,7 @@ Single-player. Full controller support: `--check pad` plays every screen with a 
 The sixteen deeds in `scripts/deeds.gd`. The game keeps them itself; Steam gets the same ids and names, plus a picture each.
 
 ## Cloud saves
-Steam's Auto-Cloud can copy the save with no code. One file, `save.cfg`, in the folder `Dusk` under each system's own place:
+Steam's Auto-Cloud can copy the save with no code. One file, `save.cfg`, in the folder `Lantern Jack` under each system's own place:
 
 | System | Root to pick |
 | --- | --- |
@@ -73,7 +73,7 @@ All drawn by `python3 tools/art.py --steam`, apart from the JPG, which `sips` ma
 - [ ] Joshua: sign up at partner.steamgames.com, pay the US$100, do the identity, bank and tax forms
 - [ ] Joshua: the price
 - [ ] A trademark search for Lantern Jack before paying
-- [x] The Steam build shows Lantern Jack on its title screen and window
+- [x] Lantern Jack everywhere: game, repo, site and downloads
 - [ ] Five screenshots at 1920x1080, and the trailer at 1080p
 - [ ] A build for each system uploaded with steamcmd, then five minutes played through Steam itself
 - [ ] Coming Soon page up at least 14 days before release

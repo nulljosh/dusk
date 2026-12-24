@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Makes every sound effect in Dusk from plain waves. No dependencies: python3 tools/sfx.py
+"""Makes every sound effect in Lantern Jack from plain waves. No dependencies: python3 tools/sfx.py
 
 Writes art/sfx/*.wav, 22050 Hz mono 16 bit. Low and soft for things that happen often, bright for things you want.
 """
