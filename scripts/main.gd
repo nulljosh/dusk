@@ -1028,6 +1028,8 @@ func _draw_hud() -> void:
 		_lesson_line()
 	if touch and sim.state == Sim.State.PLAYING:
 		_thumb()
+	if not filming and sim.state == Sim.State.PLAYING:
+		words("%d frames a second" % roundi(Engine.get_frames_per_second()), Vector2(15, view.y - 30), 2, Atlas.PAL.l, 0)
 	_caption()
 
 
