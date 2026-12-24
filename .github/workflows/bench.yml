@@ -1,7 +1,6 @@
 name: bench
 on:
   workflow_dispatch:
-  push: { branches: [bench] }  # push here to time a full crowd on a real Mac
 permissions: { contents: read }
 jobs:
   mac:

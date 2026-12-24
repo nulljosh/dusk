@@ -1,22 +1,47 @@
 # Dusk roadmap
 
-Steps, not dates. Each number is one thing a player would notice, shipped and checked before the next one starts.
-1 and 2 are planned in full. 3 to 10 are planned in outline. Past that it is a direction, and players get to change it.
+Steps, not dates. Up to 10, each number is a release. After that each number is one thing a player would notice, and players get to change the order.
 
-## 1: The first night, finished
-Done when a stranger can download it, play a run with a pad or keys, hear it, and want another.
-- [ ] A full crowd holds 60 frames a second
+Out now: 1 the Field, 2 the Marsh, 3 the Orchard, the Monk and the browser version.
 
-## 2: The Marsh
-Done when the second field feels like a new place, not a new colour.
+## Left over from 1
+- [ ] A full crowd holds 60 frames a second, measured on a real Mac (#2)
 
-## 3 to 10
-4. Phone and tablet, one thumb (the browser version already plays on a phone, 2026-12-23; the apps are left)
-5. Two players, one keyboard
-7. Relics: one odd rule per run that changes how you play
-8. The nightly run: same seed for everyone, one try, one table
-9. A story told in graves: read a stone, learn who the Warden was
-10. The bell tower: beat three fields to open the last one, and the real ending
+## 4: Steam
+Done when a stranger can buy or install it from Steam and nothing feels missing.
+- [ ] Lantern Jack on the title screen, window and icon of the Steam build
+- [ ] Achievements, kept by the game so they work without Steam too
+- [ ] Saves in one place that Steam Cloud can copy
+- [ ] Every screen works with a pad alone, and reads at Steam Deck size
+- [ ] Five screenshots at 1920x1080 and the trailer at 1080p
+- [ ] Builds uploaded, then five minutes played through Steam itself
+- [ ] Joshua: Steam sign-up, US$100 fee, identity, bank and tax forms, price. A trademark search first
+- [ ] Coming Soon page up at least 14 days before release
+
+## 5: Twitch
+Done when a streamer can play a whole run with chat in charge of the cards.
+- [ ] Chat votes 1, 2 or 3 on every upgrade, with a countdown and live bars
+- [ ] Chat can send a swarm, a keg or a heart, with a wait between each
+- [ ] Monsters carry the names of people in chat
+- [ ] Off until you type a channel name. It only reads chat and never signs in. The privacy policy says so
+- [ ] Stream layout: the corners stay clear for a camera
+- [ ] A practice chat, so it can be tried and tested without going live
+
+## 6 to 10
+6. **Phone.** iPhone, iPad and Android apps, one thumb
+7. **Two players.** One screen, keys and pads, one shared level bar
+8. **Relics.** One odd rule per run that changes how you play
+9. **The nightly run.** Same seed for everyone, one try, one table, and graves that tell the Warden's story
+10. **The bell tower.** Beat three fields to open the last one, and the real ending
+
+## Getting it seen
+Goes on beside every release.
+- [ ] itch.io page with the browser version
+- [ ] A 15 second upright clip for each boss, for Shorts, TikTok and Reels
+- [ ] Reddit: one honest post each where the rules allow it
+- [ ] Free copies to small streamers who play survivors games
+- [ ] A Steam Next Fest demo, once the Coming Soon page is up
+- [ ] Paid ads last, and only once wishlists show the page works
 
 ## 11 to 20: More to be
 12. A second first weapon for every hero

@@ -6,7 +6,7 @@ Survivors game in Godot 4.7 (GL Compatibility), no plugins. The first version wa
 - Same seed must give the same run: use `rng` only inside `sim.gd`, never in drawing. `sim.events` tells the drawing side what happened.
 - All art comes from `tools/art.py`. Never edit `art/*.png`, `icon.svg` or `scripts/atlas.gd` by hand. Follow `docs/design.md`.
 - After any change: `--check` (parts: rules, replay, mage, knight, witch, ranger, marsh), then look at the `shots` artifact from the check workflow.
-- No renders on the 8 GB iMac. Headless only, through `../vancouvervice/tools/vv_guard.sh`. Pictures come from the check workflow on any branch, films from pushing to `film`.
+- No renders on the 8 GB iMac. Headless only, through `../vancouvervice/tools/vv_guard.sh`. Pictures come from the check workflow on any branch, films from `gh workflow run film.yml --ref BRANCH`, crowd timing from `bench.yml` the same way.
 - The bot, check and film never touch saves (`filming`).
 - After Joshua plays, read `~/Library/Application Support/Dusk/runs.log`: one line a run, with the time, build, killer and frame rate (`crowd_fps` is the lowest with 250 or more enemies alive, 0 if there never were that many).
 - Balance lives in `Sim.add` (enemy health), `xp_needed` and `_spawn`.

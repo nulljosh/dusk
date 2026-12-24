@@ -1,6 +1,6 @@
 name: release
 on:
-  push: { tags: ["v*"], branches: [film, desktop] }
+  push: { tags: ["v*"] }
   workflow_dispatch:
 permissions: { contents: write }
 jobs:
