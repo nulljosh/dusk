@@ -36,4 +36,8 @@ Godot 4.7, no plugins:
 
 Self-check, no window: `godot --headless --path . -- --check`
 
+## Credits
+
+Inspired by Alex Sagherian.
+
 [Roadmap](docs/ROADMAP.md) · [Design](docs/design.md) · [Brand](docs/brand.md) · [Privacy](docs/PRIVACY.md) · [Apache License 2.0](LICENSE)

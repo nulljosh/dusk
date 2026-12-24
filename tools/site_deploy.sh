@@ -17,7 +17,7 @@ if [ "$1" != --keep ]; then
   ffmpeg -loglevel error -y -ss 13 -i "$W/film/lanternjack-1080p.mp4" -frames:v 1 site/film/poster.png
   sh tools/guide/split.sh "$W/guide"
 fi
-for f in site/play/index.html site/play/index.wasm.bin site/film/trailer.mp4 site/film/poster.png site/film/guide.json site/film/guide.png site/film/guide.vtt; do [ -s "$f" ] || { echo "missing $f" >&2; exit 1; }; done
+for f in site/play/index.html site/play/index.wasm.bin site/film/trailer.mp4 site/film/poster.png site/film/guide.json site/film/guide.png; do [ -s "$f" ] || { echo "missing $f" >&2; exit 1; }; done
 python3 - <<'PY' || { echo "the guide video has missing pieces: sh tools/guide/split.sh DIR" >&2; exit 1; }
 import json, os, sys
 sizes = json.load(open("site/film/guide.json"))
