@@ -242,6 +242,11 @@ func store(m: Node2D, dir: String) -> void:
 	main.set_process(false)
 	for n in [3, 6, 9, 10, 14, 15]:
 		var g := _stage(n)
+		# The hero has to be easy to find: anyone standing on them takes a few steps back
+		for e in g.enemies:
+			var off: Vector2 = e.pos - g.pos
+			if e != g.boss and off.length() < 60:
+				e.pos = g.pos + off.normalized() * (60 + off.length() * 0.4)
 		await snap("%s/store_%02d.png" % [dir, n])
 		if n == 3:
 			g.state = Sim.State.LEVEL_UP
