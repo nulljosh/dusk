@@ -11,6 +11,9 @@ const CELL := 40.0  # no two small enemies touch from further apart than this
 const FUSE := 0.55  # seconds a flare is in the air
 const CHARGE := 520.0  # the Warden's run, pixels a second
 const WARNING := 0.75  # seconds you get to react
+const ROOT_WAIT := 0.8  # seconds the ground cracks before a root
+const ROOT_UP := 0.5  # seconds it stays up
+const ROOT_REACH := 34.0
 const BIG := 40.0  # radius from which an enemy skips the grid
 # A grid cell and the eight around it. Constant, so a full crowd builds no new lists to look around.
 const NEAR: Array[int] = [-65537, -65536, -65535, -1, 0, 1, 65535, 65536, 65537]
@@ -26,6 +29,7 @@ class Enemy:
 	var bite := 0.0
 	var blade_cd := 0.0
 	var flash := 0.0
+	var daze := 0.0  # seconds of walking at a quarter speed
 
 
 class Shot:
@@ -57,6 +61,23 @@ class Flare:
 class Keg:
 	var pos: Vector2
 	var fuse := -1.0  # below zero while unlit
+
+
+## One toll of the bell: a ring that runs outward and hits everyone once as it passes.
+class Toll:
+	var from: Vector2
+	var r := 0.0
+	var top: float
+	var dmg: float
+	var daze := 0.0
+	var hit := {}
+
+
+## A root of the Old Tree. The ground cracks first, then it comes up.
+class Root:
+	var pos: Vector2
+	var wait := ROOT_WAIT
+	var up := 0.0  # seconds since it broke through
 
 
 class Gem:
@@ -109,6 +130,10 @@ var rush := 0.0  # seconds of charge left
 var rest := 3.0  # seconds until the next plan
 var spiral := 0.0  # seconds of spinning embers left
 var drag := 0.0  # seconds of being pulled in left
+var roots: Array[Root] = []
+var grasp := 0.0  # seconds of roots left to come
+var tolls: Array[Toll] = []
+var bell_cd := 0.0
 var elites := 0
 var made := 0
 var spin := 0.0
@@ -144,6 +169,8 @@ var xp_needed: int:
 	get: return 5 + (level - 1) * 9
 var aura_radius: float:
 	get: return (180.0 if lv("aura") == 6 else 60.0 + 12 * lv("aura")) * size_up
+var guard: float:  # what share of a hit gets through
+	get: return pow(0.92, lv("buckle"))
 var size_up: float:
 	get: return 1 + 0.1 * lv("wick")
 var spawn_radius: float:
@@ -216,6 +243,10 @@ func start(run_seed: int) -> void:
 	dawns = 0
 	spiral = 0.0
 	drag = 0.0
+	roots.clear()
+	grasp = 0.0
+	tolls.clear()
+	bell_cd = 0.0
 	lesson = false
 	state = State.PLAYING
 
@@ -359,6 +390,9 @@ func _move_enemies(dt: float) -> void:
 					go *= 2.3 if fposmod(t * 1.25 + a.id * 0.37, 1) < 0.42 else 0.05
 				elif a.kind.gait == "weave":
 					go += go.orthogonal() * sin(t * 3.2 + a.id) * 0.9
+			if a.daze > 0 and a != boss:
+				a.daze -= dt
+				go *= 0.25
 			a.pos += (go + a.push) * dt
 			a.push *= maxf(0, 1 - 9 * dt)
 			a.bite -= dt
@@ -366,7 +400,7 @@ func _move_enemies(dt: float) -> void:
 			a.flash -= dt
 			if d < a.kind.radius + 12 and a.bite <= 0:
 				a.bite = 0.6
-				hp -= a.kind.dmg
+				hp -= a.kind.dmg * guard
 				killer = a.kind.id
 				note("bite", pos)
 		if big:
@@ -388,12 +422,32 @@ func _boss(dt: float) -> void:
 		e.life -= dt
 		if e.pos.distance_to(pos) < 20:
 			e.life = 0
-			hp -= 14
+			hp -= 14 * guard
 			killer = Rules.FIELDS[field].boss
 			note("bite", pos)
 	embers = embers.filter(func(e: Ember) -> bool: return e.life > 0)
+	for r in roots:
+		if r.wait > 0:
+			r.wait -= dt
+			if r.wait <= 0:
+				note("root", r.pos)
+				if r.pos.distance_to(pos) < ROOT_REACH + 10:
+					hp -= 18 * guard
+					killer = Rules.FIELDS[field].boss
+					note("bite", pos)
+		else:
+			r.up += dt
+	roots = roots.filter(func(r: Root) -> bool: return r.up < ROOT_UP)
 	if boss == null:
 		return
+	if grasp > 0:
+		var beat := int(grasp / 0.32)
+		grasp -= dt
+		if int(grasp / 0.32) != beat:
+			# Where you are heading, so running straight on is the one wrong answer.
+			var r := Root.new()
+			r.pos = pos + dir * (walk * ROOT_WAIT * rng.randf_range(0.2, 1.0)) + Vector2.from_angle(angle()) * rng.randf_range(0, 40)
+			roots.append(r)
 	if drag > 0:
 		drag -= dt
 		pos = pos.move_toward(boss.pos, 125 * dt)
@@ -429,6 +483,9 @@ func _boss(dt: float) -> void:
 		"spiral":
 			spiral = 1.8
 			note("nova", boss.pos)
+		"roots":
+			grasp = 2.9
+			note("root", boss.pos)
 		"drag":
 			drag = 1.7
 			note("magnet", boss.pos)
@@ -524,6 +581,7 @@ func _fire(dt: float) -> void:
 					hp = minf(max_hp, hp + 0.4)
 	_boomerangs(dt)
 	_flares(dt)
+	_bell(dt)
 	if o > 0:
 		spin += 3.2 / haste * dt
 		var ring := blade_ring
@@ -579,6 +637,30 @@ func _flares(dt: float) -> void:
 					hurt(e, 14 + 7 * l, f.pos, 90)
 			note("burst", f.pos, r)
 	flares = flares.filter(func(f: Flare) -> bool: return f.wait > 0)
+
+
+func _bell(dt: float) -> void:
+	var l := lv("bell")
+	bell_cd -= dt
+	if l > 0 and bell_cd <= 0:
+		bell_cd = (1.7 if l == 6 else 1.9) * haste
+		var b := Toll.new()
+		b.from = pos
+		b.top = (240.0 if l == 6 else 100.0 + 14 * l) * size_up
+		b.dmg = 11 + 7 * l
+		b.daze = 1.4 if l == 6 else 0.0
+		tolls.append(b)
+		note("toll", pos)
+	for b in tolls:
+		b.from = pos
+		b.r += 430 * dt
+		for e in enemies:
+			if b.hit.has(e.id) or e.pos.distance_to(b.from) > b.r + e.kind.radius:
+				continue
+			b.hit[e.id] = true
+			e.daze = maxf(e.daze, b.daze)
+			hurt(e, b.dmg, b.from, 230)
+	tolls = tolls.filter(func(b: Toll) -> bool: return b.r < b.top)
 
 
 func add_keg(at: Vector2) -> void:
@@ -678,6 +760,8 @@ func _reap() -> void:
 			rush = 0.0
 			spiral = 0.0
 			drag = 0.0
+			grasp = 0.0
+			roots.clear()
 			note("won", pos)
 			# Dawn: whatever is still out there burns.
 			for left in enemies:
@@ -688,9 +772,9 @@ func _reap() -> void:
 			return
 		if e.kind.tier == 1:
 			drop("chest", e.pos)
-		if e.kind.id == "mudling" and enemies.size() < ENEMY_CAP - 1:
+		if Rules.SPLIT.has(e.kind.id) and enemies.size() < ENEMY_CAP - 1:
 			for side in [-1, 1]:
-				add("mudlet").pos = e.pos + Vector2(side * 12, 0)
+				add(Rules.SPLIT[e.kind.id]).pos = e.pos + Vector2(side * 12, 0)
 		# ponytail: past 400 gems on the ground, new XP folds into the last one
 		if gems.size() > 400:
 			gems[-1].xp += e.kind.xp
@@ -835,6 +919,10 @@ func bot(steady := false) -> void:
 		var away := pos - e.pos
 		if away.length() < 130:
 			v += away.normalized() * (900 / maxf(away.length(), 8))
+	for r in roots:
+		var away := pos - r.pos
+		if r.wait > 0 and away.length() < 70:
+			v += (away.normalized() if away != Vector2.ZERO else Vector2.RIGHT) * (700 / maxf(away.length(), 10))
 	if plan == "charge" or rush > 0:
 		var side := plan_dir.orthogonal()
 		v += side * (30 if side.dot(pos - boss.pos) >= 0 else -30)

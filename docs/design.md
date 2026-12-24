@@ -18,6 +18,8 @@ One idea runs through everything: **the sun is going down, and you are the lamp.
 | Bat, ghoul, bones, brute | Violet, green, bone, red | One loud colour each, dark outline, no rim |
 | Lantern Jack | Amber head, wine cloak | A chest is inside |
 | The Warden | Violet, the sun caged in its chest | Break it and the sun gets out |
+| The Orchard | Red fruit, bark brown, wasp orange | Autumn, and it is looking at you |
+| The Old Tree | Green crown, bark, embers in the eyes | The only boss with leaves, so you know which tree to run from |
 | Gems | Aqua, lime, lilac | Small, big, huge |
 
 ## The night

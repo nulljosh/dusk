@@ -2,8 +2,8 @@ class_name Sound
 extends Node
 ## Plays the effects from art/sfx. Each has a shortest gap, so 300 deaths a second still sound like a game.
 
-const NAMES := ["bolt", "nova", "hit", "die", "gem", "bite", "heart", "magnet", "bomb", "chest", "level", "pick", "evolve", "elite", "warden", "warn", "dead", "won", "click", "burst"]
-const GAP := {bolt = 0.09, hit = 0.07, die = 0.06, gem = 0.045, bite = 0.12, burst = 0.08}  # seconds
+const NAMES := ["bolt", "nova", "hit", "die", "gem", "bite", "heart", "magnet", "bomb", "chest", "level", "pick", "evolve", "elite", "warden", "warn", "dead", "won", "click", "burst", "toll", "root"]
+const GAP := {bolt = 0.09, hit = 0.07, die = 0.06, gem = 0.045, bite = 0.12, burst = 0.08, toll = 0.3, root = 0.1}  # seconds
 const VOICES := 14
 
 var level := 1.0
