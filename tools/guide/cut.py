@@ -113,12 +113,12 @@ def pixels(grid, k):
 
 
 def words(msg, k=5):
-    """A caption: cream letters with a dark edge. Gives colours and where they are solid."""
+    """A caption: cream letters in a dark box, so it reads over anything."""
     msg = msg.upper()
     letters = [FONT.get(c) for c in msg]
     wide = sum(len(x[0]) + 1 if x else 3 for x in letters) + 1
-    ink = np.zeros((10, wide + 2), bool)
-    x = 2
+    ink = np.zeros((10, wide + 5), bool)
+    x = 3
     for rows in letters:
         if not rows:
             x += 3
@@ -128,12 +128,8 @@ def words(msg, k=5):
                 if c == "#":
                     ink[y + 2, x + i] = True
         x += len(rows[0]) + 1
-    edge = np.zeros_like(ink)
-    for dy in (-1, 0, 1, 2):
-        for dx in (-1, 0, 1):
-            edge |= np.roll(np.roll(ink, dy, 0), dx, 1)
     rgb = np.where(ink[..., None], np.uint8(RGB["c"]), np.uint8(RGB["k"]))
-    return rgb.repeat(k, 0).repeat(k, 1), (ink | edge).repeat(k, 0).repeat(k, 1)
+    return rgb.repeat(k, 0).repeat(k, 1)
 
 
 faces, texts = {}, {}
@@ -145,13 +141,8 @@ def cam(*key):
     return faces[key]
 
 
-def lay(frame, art, x, y, solid=None):
-    h, w = art.shape[:2]
-    spot = frame[y: y + h, x: x + w]
-    if solid is None:
-        spot[:] = art
-    else:
-        spot[solid] = art[solid]
+def lay(frame, art, x, y):
+    frame[y: y + art.shape[0], x: x + art.shape[1]] = art
 
 
 def zoom(frame, k):
@@ -193,9 +184,9 @@ for line, part, start, count, says, wait, loud in plan:
             if a <= t < b:
                 if x not in texts:
                     texts[x] = words(x)
-                art, solid = texts[x]
+                art = texts[x]
                 pop = 6 if t - a < .05 else 0
-                lay(pic, art, (W - art.shape[1]) // 2 + 60, H - 84 + pop, solid)
+                lay(pic, art, (W - art.shape[1]) // 2 + 60, H - 84 + pop)
         enc.stdin.write(pic.tobytes())
         if line["id"] == "blight" and i == count // 2:
             subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-i", "-", out / "poster.png"], input=pic.tobytes(), check=True)

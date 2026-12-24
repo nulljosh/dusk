@@ -18,5 +18,10 @@ if [ "$1" != --keep ]; then
   sh tools/guide/split.sh "$W/guide"
 fi
 for f in site/play/index.html site/play/index.wasm.bin site/film/trailer.mp4 site/film/poster.png site/film/guide.json site/film/guide.png site/film/guide.vtt; do [ -s "$f" ] || { echo "missing $f" >&2; exit 1; }; done
+python3 - <<'PY' || { echo "the guide video has missing pieces: sh tools/guide/split.sh DIR" >&2; exit 1; }
+import json, os, sys
+sizes = json.load(open("site/film/guide.json"))
+sys.exit(not sizes or any(not os.path.isfile(p) or os.path.getsize(p) != n for p, n in ((f"site/film/guide.mp4.{i}.bin", n) for i, n in enumerate(sizes))))
+PY
 [ "$(wc -c < site/film/trailer.mp4)" -lt 26000000 ] || { echo "trailer over 25 MB" >&2; exit 1; }
 cd site && wrangler deploy

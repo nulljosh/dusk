@@ -408,6 +408,7 @@ func _win() -> void:
 		if g.state == Sim.State.PLAYING:
 			g.bot(true)
 			main.advance(DT)
+			_no_cards()
 		await _still(1)
 	if g.state != Sim.State.WON:
 		print("FAIL she did not win")
