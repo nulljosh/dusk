@@ -257,6 +257,38 @@ func _rules() -> void:
 			g._move_shots(DT)
 		want(e.hp < 110, "%s hurts" % i)
 
+	g = fresh()
+	var kept := {}
+	var look := func(key: String) -> int: return kept.get(key, 0)
+	want(not Deeds.LIST.keys().any(func(id: String) -> bool: return Deeds.done(id, look, g)), "a new save has no deeds done")
+	for n in 12:
+		g.add("bat").pos = Vector2(400 + n, 0)
+	g.add_keg(Vector2(400, 0))
+	g.kegs[0].fuse = 0.0
+	g._kegs(DT)
+	want(g.best_keg == 12 and Deeds.done("keg", look, g), "a keg counts what it took")
+	g.t = 300
+	g.level = 50
+	g.kills = 10000
+	g.dawns = 2
+	g.hp = 5
+	g.state = Sim.State.WON
+	g.levels = {bolt = 6, nova = 6, aura = 6}
+	for key in ["won_0", "won_1", "won_2"]:
+		kept[key] = 1
+	for n in Rules.HEROES.size():
+		kept["won_as_%d" % n] = 1
+	for i: String in Deeds.weapons():
+		kept["made_" + i] = 1
+	for n in Rules.KEEPSAKES.size():
+		kept["kept_%d" % n] = 1
+	for i: String in Rules.NAMES:
+		kept["met_" + i] = 1
+	for p: String in Rules.PERKS:
+		kept["perk_" + p] = Rules.PERK_TOP
+	for id: String in Deeds.LIST:
+		want(Deeds.done(id, look, g), "deed: " + Deeds.LIST[id][0])
+
 	# The game's share of a frame only: with no window, nothing is drawn.
 	g = fresh()
 	g.quiet = true

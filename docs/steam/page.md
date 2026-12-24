@@ -29,7 +29,21 @@ No ads, no accounts, nothing to buy inside the game. It never goes online.
 Action Roguelike, Bullet Heaven, Pixel Graphics, Survival, Singleplayer, 2D, Arcade, Controller, Casual, Indie
 
 ## Features to tick
-Single-player. Full controller support, once a pad has been tried on every screen. No achievements, cloud saves or trading cards yet.
+Single-player. Full controller support, once a pad has been tried on every screen. Steam Cloud, set up as below. Achievements once the list below is on Steam. No trading cards.
+
+## Achievements
+The sixteen deeds in `scripts/deeds.gd`. The game keeps them itself; Steam gets the same ids and names, plus a picture each.
+
+## Cloud saves
+Steam's Auto-Cloud can copy the save with no code. One file, `save.cfg`, in the folder `Dusk` under each system's own place:
+
+| System | Root to pick |
+| --- | --- |
+| Windows | WinAppDataRoaming |
+| macOS | MacAppSupport |
+| Linux | LinuxXdgDataHome |
+
+Leave `runs.log` and `logs` out. They belong to one computer.
 
 ## System requirements (a safe guess, not measured on old machines)
 Any 64-bit computer from about 2015 with OpenGL 3.3. 2 GB of memory. 200 MB of disk. Windows 10, macOS 11 or a current Linux.

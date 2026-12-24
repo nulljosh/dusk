@@ -118,6 +118,7 @@ var flares: Array[Flare] = []
 var gems: Array[Gem] = []
 var pickups: Array[Pickup] = []
 var kegs: Array[Keg] = []
+var best_keg := 0  # most taken by one keg this run
 var keg_cd := 18.0
 var keepsake_at := 0.0  # when this run's keepsake turns up
 var killer := ""  # what hurt you last
@@ -220,6 +221,7 @@ func start(run_seed: int) -> void:
 	gems.clear()
 	pickups.clear()
 	kegs.clear()
+	best_keg = 0
 	keg_cd = 18.0
 	keepsake_at = rng.randf_range(90, 300)
 	killer = ""
@@ -686,9 +688,12 @@ func _kegs(dt: float) -> void:
 		elif k.fuse > 0:
 			k.fuse = maxf(0, k.fuse - dt)
 		if k.fuse == 0:
+			var took := 0
 			for e in enemies:
-				if e.pos.distance_to(k.pos) < 150 + e.kind.radius:
+				if e.hp > 0 and e.pos.distance_to(k.pos) < 150 + e.kind.radius:
 					hurt(e, 60 + t * 0.4, k.pos, 220)
+					took += int(e.hp <= 0)
+			best_keg = maxi(best_keg, took)
 			# One keg sets off the next.
 			for other in kegs:
 				if other != k and other.fuse < 0 and other.pos.distance_to(k.pos) < 150:

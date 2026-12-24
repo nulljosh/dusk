@@ -174,6 +174,10 @@ func shots(m: Node2D, dir: String) -> void:
 	for i in [0, 2, 5, 7]:
 		main.save.set_value("dusk", "kept_%d" % i, 1)
 	await snap(dir + "/keepsakes.png")
+	main.page = 4
+	for id in ["five", "warden", "evolve", "keg", "level"]:
+		main.save.set_value("dusk", "deed_" + id, 1)
+	await snap(dir + "/deeds.png")
 	main.almanac = false
 	var g: Sim
 	for n in SCENES.size():

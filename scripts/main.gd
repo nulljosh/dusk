@@ -79,8 +79,8 @@ var sole_colour := Color.WHITE
 var last_print := Vector2.ZERO
 var slow := 0.0  # seconds of slow motion left, in real time
 var page := 0  # of the almanac
-var found := -1  # the keepsake just picked up
-var found_t := 0.0
+var toasts: Array[Array] = []  # [sprite, name, line], shown one at a time
+var toast_t := 0.0
 var tally := {}  # what died this run
 var crowd_fps := 0.0  # lowest frame rate with a full crowd this run, 0 if there never was one
 var camera_man: Film  # held here, or it is freed at its first await and the film never ends
@@ -124,6 +124,7 @@ func _ready() -> void:
 		save.load(SAVE)
 		sim.hero = clampi(num("hero"), 0, Rules.HEROES.size() - 1)
 		sim.field = clampi(num("field"), 0, Rules.FIELDS.size() - 1)
+		_deeds(true)  # whatever an older save already earned
 		var k := DisplayServer.screen_get_scale()
 		if k > 1:
 			get_window().size = Vector2i(view * k)
@@ -214,6 +215,8 @@ func advance(dt: float) -> void:
 		crowd_fps = fps if crowd_fps == 0 else minf(crowd_fps, fps)
 	if sim.dir != Vector2.ZERO:
 		walked += dt
+	if not filming and lesson == null and int(sim.t) != int(sim.t - dt):
+		_deeds()
 	if not filming and (sim.state == Sim.State.DEAD or sim.state == Sim.State.WON):
 		gain = sim.reward() - paid
 		paid += gain
@@ -223,12 +226,33 @@ func advance(dt: float) -> void:
 		var had := unlocked()
 		if sim.state == Sim.State.WON:
 			save.set_value("dusk", "won_%d" % sim.field, 1)
+			save.set_value("dusk", "won_as_%d" % sim.hero, 1)
 		_log()
 		save.set_value("dusk", "best", maxi(num("best"), int(sim.t)))
 		put("coins", num("coins") + gain)
 		for what in unlocked():
 			if what not in had:
 				news.append(what)
+		_deeds()
+
+
+## Marks off anything newly done. Between runs it joins the news, in a run it slides in at the bottom.
+func _deeds(quiet := false) -> void:
+	var fresh := false
+	for id: String in Deeds.LIST:
+		if num("deed_" + id) > 0 or not Deeds.done(id, num, sim):
+			continue
+		fresh = true
+		save.set_value("dusk", "deed_" + id, 1)
+		if quiet:
+			continue
+		sound.play("evolve", clock)
+		if sim.state in [Sim.State.DEAD, Sim.State.WON]:
+			news.append("Deed done: " + Deeds.LIST[id][0])
+		else:
+			toasts.append(["coin"] + Deeds.LIST[id])
+	if fresh:
+		save.save(SAVE)
 
 
 ## One line a run, on this computer only, so a playtest can be read afterwards. Keeps the last 200.
@@ -247,7 +271,8 @@ func new_run() -> void:
 	mark_turn = 0
 	soles = 0
 	slow = 0.0
-	found_t = 0.0
+	toasts.clear()
+	toast_t = 0.0
 	crowd_fps = 0.0
 
 
@@ -290,7 +315,11 @@ func animate(dt: float) -> void:
 		_prints()
 	if sim.state != Sim.State.PAUSED:
 		clock += dt
-		found_t = maxf(0, found_t - dt)
+		if not toasts.is_empty():
+			toast_t += dt
+			if toast_t > 5:
+				toasts.pop_front()
+				toast_t = 0.0
 		for f in fx:
 			f.age += dt
 			f.pos += f.vel * dt
@@ -360,13 +389,13 @@ func _react(e: Dictionary) -> void:
 			mark(e.pos, Color(Atlas.PAL.k, 0.6), 5)
 		"take":
 			if e.extra == "keepsake" and not filming:
-				found = randi() % Rules.KEEPSAKES.size()
+				var found := randi() % Rules.KEEPSAKES.size()
 				for i in Rules.KEEPSAKES.size():
 					if num("kept_%d" % found) == 0:
 						break
 					found = (found + 1) % Rules.KEEPSAKES.size()
 				put("kept_%d" % found, num("kept_%d" % found) + 1)
-				found_t = 5.0
+				toasts.append(["kept_%d" % found] + Rules.KEEPSAKES[found])
 			if e.extra == "bomb":
 				glare = 1.0
 				shake = 1.0
@@ -466,7 +495,7 @@ func press(key: Key) -> void:
 		screen = "main"
 	elif almanac:
 		if key == KEY_TAB:
-			page = (page + 1) % (Rules.FIELDS.size() + 1)
+			page = (page + 1) % (Rules.FIELDS.size() + 2)
 		else:
 			almanac = false
 		focus = -1
@@ -592,6 +621,7 @@ func buy(p: String) -> void:
 	if l < Rules.PERK_TOP and num("coins") >= cost:
 		put("coins", num("coins") - cost)
 		put("perk_" + p, l + 1)
+		_deeds()
 
 
 func pause(on: bool) -> void:
@@ -915,14 +945,14 @@ func _draw_hud() -> void:
 			hud.draw_rect(pip, Atlas.PAL.y if evo else Atlas.PAL.c if on else Atlas.PAL.v)
 		row += 1
 
-	if found_t > 0 and sim.state == Sim.State.PLAYING:
-		var kept: Array = Rules.KEEPSAKES[found]
-		var wide := maxf(width(kept[0], 3), width(kept[1], 2)) + 90
+	if not toasts.is_empty() and sim.state == Sim.State.PLAYING:
+		var now := toasts[0]
+		var wide := maxf(width(now[1], 3), width(now[2], 2)) + 90
 		var box := Rect2(mid.x - wide / 2, view.y - 108, wide, 66)
 		panel(box, Atlas.PAL.a)
-		icon("kept_%d" % found, box.position + Vector2(33, 33))
-		words(kept[0], box.position + Vector2(66, 15), 3, Atlas.PAL.y, 0)
-		words(kept[1], box.position + Vector2(66, 42), 2, Atlas.PAL.T, 0)
+		icon(now[0], box.position + Vector2(33, 33))
+		words(now[1], box.position + Vector2(66, 15), 3, Atlas.PAL.y, 0)
+		words(now[2], box.position + Vector2(66, 42), 2, Atlas.PAL.T, 0)
 
 	match sim.state:
 		Sim.State.LEVEL_UP:
@@ -949,10 +979,10 @@ func _draw_hud() -> void:
 			if not filming:
 				_menu()
 				if not settings and not almanac:
-					for n in news.size():
-						var line := news[n]
+					if not news.is_empty():  # one box, taking turns, since only one fits above the headline
+						var line := news[int(clock / 2.5) % news.size()]
 						var w := width(line, 3) + 48
-						var box := Rect2(mid.x - w / 2, mid.y - 354 - n * 57, w, 48)
+						var box := Rect2(mid.x - w / 2, mid.y - 354, w, 48)
 						panel(box, Atlas.PAL.a, Atlas.PAL.w)
 						words(line, box.get_center() - Vector2(0, 9), 3, Atlas.PAL.y)
 				if won and not settings and not almanac:
@@ -1173,15 +1203,27 @@ func _menu() -> void:
 func _almanac() -> void:
 	var mid := view / 2
 	var across := 4 if tall else 7
-	var last := Rules.FIELDS.size()  # one page a field, then the keepsakes
+	var last := Rules.FIELDS.size()  # one page a field, then the keepsakes, then the deeds
+	var next := (page + 1) % (last + 2)
 	var box := Rect2(mid.x - 309, roundf(mid.y - 435), 618, 804) if tall else Rect2(mid.x - 480, mid.y - 144, 960, 456)
 	panel(box, Atlas.PAL.V)
 	var turn := Rect2(mid.x - 306, box.end.y + 12, 300, 54)
 	panel(turn, Atlas.PAL.c if button(turn, KEY_TAB) else Atlas.PAL.V, Atlas.PAL.n)
-	words(ask("Tab  ", "") + (Rules.FIELDS[(page + 1) % (last + 1)].name if (page + 1) % (last + 1) < last else "Keepsakes"), turn.get_center() - Vector2(0, 9), 3)
+	words(ask("Tab  ", "") + (Rules.FIELDS[next].name if next < last else "Keepsakes" if next == last else "Deeds"), turn.get_center() - Vector2(0, 9), 3)
 	var back := Rect2(mid.x + 6, box.end.y + 12, 300, 54)
 	panel(back, Atlas.PAL.c if button(back, KEY_ESCAPE) else Atlas.PAL.y, Atlas.PAL.w)
 	words(ask("Esc to go back", "Back"), back.get_center() - Vector2(0, 9), 3)
+	if page > last:
+		var i := 0
+		for id: String in Deeds.LIST:
+			var has := num("deed_" + id) > 0
+			var at := box.position + (Vector2(39, 36 + i * 49) if tall else Vector2(39 + i / 8 * 474, 42 + i % 8 * 53))
+			sprite(hud, "coin", 0, at, false, not has, Color.WHITE if has else Atlas.PAL.k)
+			hud.draw_set_transform(Vector2.ZERO)
+			words(Deeds.LIST[id][0], at + Vector2(33, -18), 3, Atlas.PAL.y if has else Atlas.PAL.l, 0)
+			words(Deeds.LIST[id][1], at + Vector2(33, 6), 2, Atlas.PAL.T, 0)
+			i += 1
+		return
 	if page == last:
 		for i in Rules.KEEPSAKES.size():
 			var has := num("kept_%d" % i) > 0
