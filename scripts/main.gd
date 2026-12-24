@@ -23,6 +23,7 @@ const STAIN := {bat = "v", ghoul = "g", bones = "T", brute = "w", elite = "o", w
 const MARKS := 260
 const THUMB := 66.0  # how far a finger drags for full speed
 const FLIES := ["bat", "wasp"]
+const NOBODY := 1 << 40  # no finger. Not -1: iPhones may number fingers below zero
 const SPLASH := 3.4  # seconds. Any key skips it
 const LOG := "user://runs.log"
 const FULL := 250  # enemies alive that count as a full crowd in the log
@@ -65,7 +66,7 @@ var lesson: Lesson
 var touch := false  # someone is using a finger
 var pad := false  # or a game pad
 var testing := false  # nothing gets written to disk
-var thumb := -1
+var thumb := NOBODY
 var thumb_at := Vector2.ZERO
 var thumb_dir := Vector2.ZERO
 var tall: bool:  # a phone held upright
@@ -167,7 +168,7 @@ func _fit() -> void:
 	var w := get_window()
 	var up := w.size.y > w.size.x
 	w.content_scale_size = Vector2i(660, 1000) if up else Vector2i(ProjectSettings.get_setting("display/window/size/viewport_width"), ProjectSettings.get_setting("display/window/size/viewport_height"))
-	thumb = -1
+	thumb = NOBODY
 	thumb_dir = Vector2.ZERO
 	touch = touch or up
 
@@ -466,11 +467,11 @@ func _unhandled_input(e: InputEvent) -> void:
 		pad = true
 	if e is InputEventScreenTouch:
 		touch = true
-		if e.pressed and thumb < 0 and sim.state == Sim.State.PLAYING:
+		if e.pressed and thumb == NOBODY and sim.state == Sim.State.PLAYING:
 			thumb = e.index
 			thumb_at = e.position
 		elif not e.pressed and e.index == thumb:
-			thumb = -1
+			thumb = NOBODY
 		thumb_dir = Vector2.ZERO
 	elif e is InputEventScreenDrag and e.index == thumb:
 		# The stick follows a thumb that slides too far, so turning back is always quick.
@@ -1055,7 +1056,7 @@ func _thumb() -> void:
 	button(stop, KEY_ESCAPE)
 	for x: int in [18, 27]:
 		hud.draw_rect(Rect2(stop.position + Vector2(x, 15), Vector2(6, 21)), Atlas.PAL.c)
-	if thumb < 0:
+	if thumb == NOBODY:
 		return
 	for i in 20:
 		hud.draw_rect(Rect2(((thumb_at + Vector2.from_angle(i / 20.0 * TAU) * THUMB) / S).round() * S, Vector2(6, 6)), Color(Atlas.PAL.c, 0.45))
