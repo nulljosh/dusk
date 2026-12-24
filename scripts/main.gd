@@ -44,6 +44,7 @@ var props_mat := ShaderMaterial.new()
 var view := Vector2(1280, 800)
 var clock := 0.0
 var filming := false  # the bot is playing: no saves, no menus
+var counting := false  # I shows the frames a second, to check a slow computer
 var demo := false
 var held := 0.0  # how long the demo has shown the cards
 var caption := ""
@@ -527,6 +528,8 @@ func press(key: Key) -> void:
 	elif key == KEY_F:
 		put("full", 1 - num("full"))
 		_apply()
+	elif key == KEY_I:
+		counting = not counting
 	elif sim.state == Sim.State.TITLE and screen == "splash":
 		screen = "main"
 	elif almanac:
@@ -1028,6 +1031,8 @@ func _draw_hud() -> void:
 		_lesson_line()
 	if touch and sim.state == Sim.State.PLAYING:
 		_thumb()
+	if counting and not filming and sim.state == Sim.State.PLAYING:
+		words("%d frames a second" % roundi(Engine.get_frames_per_second()), Vector2(15, view.y - 30), 2, Atlas.PAL.l, 0)
 	_caption()
 
 
