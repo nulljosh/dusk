@@ -24,6 +24,7 @@ A small survivors game. You move, your weapons fire on their own, and the crowd 
 | Pause | P or Esc |
 | Music off | M |
 | Settings, almanac | O, B |
+| Frames a second | I |
 
 The first time you press Play there is a one minute lesson. Hearts heal, magnets pull in every gem, bombs clear the screen. Shoot a powder keg to set it off, or touch it and run.
 
