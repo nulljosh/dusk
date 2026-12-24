@@ -1,0 +1,46 @@
+name: guide
+on:
+  workflow_dispatch:
+permissions: { contents: read }
+jobs:
+  film:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      matrix: { part: [a, b, c, d] }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tools, tried again if the mirror hangs
+        timeout-minutes: 5
+        run: |
+          for try in 1 2 3; do
+            sudo timeout 90 sh -c "apt-get update -qq && apt-get install -y -qq xvfb libgl1-mesa-dri ffmpeg >/dev/null" && exit 0
+          done
+          exit 1
+      - run: sh tools/godot_ci.sh
+      - name: Film this part
+        run: |
+          mkdir -p build
+          sed -i 's/viewport_height=800/viewport_height=720/' project.godot && grep -q "viewport_height=720" project.godot
+          xvfb-run -s "-screen 0 1280x720x24" ./godot-bin --path . --audio-driver Dummy --fixed-fps 60 --write-movie "$PWD/build/film.avi" -- --film guide:${{ matrix.part }} 2>&1 | tee build/${{ matrix.part }}.log
+          if grep -E "SCRIPT ERROR|SHADER ERROR" build/${{ matrix.part }}.log; then exit 1; fi
+          grep -q "FILM DONE" build/${{ matrix.part }}.log
+          ffmpeg -loglevel error -y -i build/film.avi -c:v libx264 -preset veryfast -crf 12 -pix_fmt yuv444p -c:a flac build/${{ matrix.part }}.mkv
+          rm build/film.avi
+      - uses: actions/upload-artifact@v4
+        with: { name: "part-${{ matrix.part }}", path: build }
+  cut:
+    needs: film
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { pattern: "part-*", path: parts, merge-multiple: true }
+      - uses: astral-sh/setup-uv@v5
+      - run: |
+          command -v ffmpeg >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null; }
+          uv run --with numpy python tools/guide/cut.py parts build
+          ls -la build
+      - uses: actions/upload-artifact@v4
+        with: { name: guide, path: build }
