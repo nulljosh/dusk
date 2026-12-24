@@ -179,7 +179,7 @@ for line, part, start, count, says, wait, loud in plan:
         level = level if i % 6 < 5 else level * .6
         mouth = 2 if level > .42 else 1 if level > .1 else 0
         if line.get("face", True):
-            lay(pic, cam(mood, mouth, (done + i) % 210 < 7, int(level > .55), (done + i) // 6 % 8), 18, H - 54 * 3 - 18)
+            lay(pic, cam(mood, mouth, (done + i) % 210 < 7, int(level > .55), (done + i) // 6 % 8), 18, H - 54 * 3 - 18 - line.get("face_up", 0))
         for a, b, x in says:
             if a <= t < b:
                 if x not in texts:

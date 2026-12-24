@@ -417,6 +417,8 @@ func _win() -> void:
 func _stay() -> void:
 	main.filming = false
 	main.gain = 361
+	main.save.set_value("dusk", "coins", 361)
+	main.save.set_value("dusk", "best", 624)
 	main.news.clear()
 	main.save.set_value("dusk", "won_0", 1)
 	_shot()

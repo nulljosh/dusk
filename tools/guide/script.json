@@ -20,5 +20,5 @@
  {"id": "win", "say": "[shouting] Yes! YES! Go home, prison man! [laughs]", "mood": "happy", "wait": 0.45, "game": 1.2},
  {"id": "stay", "say": "[relieved] And the sun comes up, and everybody's safe, and there's a button that says, stay out past dawn. [pause] [sighs] I pressed it.", "mood": "happy", "moods": [[0.55, "whisper"], [0.8, "flat"]], "game": 0.7},
  {"id": "more", "say": "After that, there's a marsh, with a ferryman who does not want exact change. And an orchard, where the fruit hates you personally.", "mood": "flat", "moods": [[0.5, "worry"]]},
- {"id": "bye", "say": "[cheerful] Lantern Jack is free, and it runs in your browser. Go and lose to some bats. Bye!", "mood": "happy"}
+ {"id": "bye", "say": "[cheerful] Lantern Jack is free, and it runs in your browser. Go and lose to some bats. Bye!", "mood": "happy", "face_up": 130}
 ]
