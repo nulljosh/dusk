@@ -21,6 +21,7 @@ const MARKS := 260
 const THUMB := 66.0  # how far a finger drags for full speed
 const SPLASH := 3.4  # seconds. Any key skips it
 const LOG := "user://runs.log"
+const FULL := 250  # enemies alive that count as a full crowd in the log
 const SHADOW := {bat = "shadow_s", ghoul = "shadow_s", bones = "shadow_s", brute = "shadow_m", elite = "shadow_l", warden = "shadow_xl",
 	croaker = "shadow_s", wisp = "shadow_s", mudling = "shadow_m", mudlet = "shadow_s", snag = "shadow_m", toad = "shadow_l", ferryman = "shadow_xl"}
 
@@ -72,6 +73,7 @@ var page := 0  # of the almanac
 var found := -1  # the keepsake just picked up
 var found_t := 0.0
 var tally := {}  # what died this run
+var crowd_fps := 0.0  # lowest frame rate with a full crowd this run, 0 if there never was one
 var camera_man: Film  # held here, or it is freed at its first await and the film never ends
 
 
@@ -189,6 +191,9 @@ func _process(dt: float) -> void:
 func advance(dt: float) -> void:
 	sim.size = view
 	sim.step(dt)
+	if sim.enemies.size() >= FULL:
+		var fps := Engine.get_frames_per_second()
+		crowd_fps = fps if crowd_fps == 0 else minf(crowd_fps, fps)
 	if sim.dir != Vector2.ZERO:
 		walked += dt
 	if not filming and (sim.state == Sim.State.DEAD or sim.state == Sim.State.WON):
@@ -208,7 +213,7 @@ func advance(dt: float) -> void:
 func _log() -> void:
 	var lines := FileAccess.get_file_as_string(LOG).split("\n", false) if FileAccess.file_exists(LOG) else PackedStringArray()
 	lines.append(JSON.stringify({time = Rules.stamp(sim.t), won = sim.state == Sim.State.WON, hero = Rules.HEROES[sim.hero].name,
-		field = Rules.FIELDS[sim.field].name, level = sim.level, kills = sim.kills, killer = sim.killer, build = sim.levels, fps = Engine.get_frames_per_second()}))
+		field = Rules.FIELDS[sim.field].name, level = sim.level, kills = sim.kills, killer = sim.killer, build = sim.levels, fps = Engine.get_frames_per_second(), crowd_fps = crowd_fps}))
 	var f := FileAccess.open(LOG, FileAccess.WRITE)
 	if f != null:
 		f.store_string("\n".join(lines.slice(-200)) + "\n")
@@ -221,6 +226,7 @@ func new_run() -> void:
 	soles = 0
 	slow = 0.0
 	found_t = 0.0
+	crowd_fps = 0.0
 
 
 func mark(at: Vector2, colour: Color, kind: int) -> void:
