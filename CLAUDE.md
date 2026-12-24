@@ -13,4 +13,5 @@ Survivors game in Godot 4.7 (GL Compatibility), no plugins. The first version wa
 - After Joshua plays, read `~/Library/Application Support/Lantern Jack/runs.log`: one line a run, with the time, build, killer and frame rate (`crowd_fps` is the lowest with 250 or more enemies alive, 0 if there never were that many).
 - Balance lives in `Sim.add` (enemy health), `xp_needed` and `_spawn`.
 - Release: bump `config/version` in `project.godot`, the versions in `export_presets.cfg` and the README badge, then push a `v*` tag.
+- Phones: never size the window on web or mobile, it makes everything draw huge. `tools/phone_test.js` opens the web build as an iPhone, and the release workflow runs it. Corners of the screen go inside `safe`, clear of the notch.
 - Site: `site/`, live at lanternjack.jaybulb.com. Deploy with `sh tools/site_deploy.sh`: it fetches the browser game and the trailer from GitHub first, since neither is in git. Headline font is made by `tools/font.py`.

@@ -129,6 +129,8 @@ func shots(m: Node2D, dir: String) -> void:
 	await frame()
 	main.view = main.get_viewport_rect().size
 	main.touch = main.tall
+	if main.tall:
+		main.notch = Vector4(0, 0.07, 0, 0.04)  # an iPhone's
 	main.set_process(false)
 	for t in [0.7, 1.9]:
 		main.splash_t = t

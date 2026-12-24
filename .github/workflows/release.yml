@@ -28,6 +28,13 @@ jobs:
         run: build/linux/LanternJack.x86_64 --headless -- --check rules | tee built.log && grep -q "CHECK DONE 0 failed" built.log
       - uses: actions/upload-artifact@v4
         with: { name: apps, path: "build/*.zip" }
+      - name: The browser game fits an iPhone and a finger moves it
+        run: |
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm install --no-save --no-package-lock --silent playwright@1.56.1
+          node tools/phone_test.js build/web build/phone
+      - if: "!cancelled()"
+        uses: actions/upload-artifact@v4
+        with: { name: phone, path: build/phone }
       - uses: actions/upload-artifact@v4
         with: { name: web, path: build/web }
   opens:
