@@ -26,19 +26,21 @@ jobs:
           "$G" --headless --path . --export-release iOS build/ios/LanternJack.ipa > export.log 2>&1 || true
           if grep -E "SCRIPT ERROR|export.*failed" export.log; then exit 1; fi
           test -d build/ios/LanternJack.xcodeproj
-      - name: Build it for the simulator
+      - name: Build it for the simulator  # Godot only has an Intel one
         run: |
           X=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)  # the App Store wants 26 or later
           [ -z "$X" ] || sudo xcode-select -s "$X"
           xcodebuild -version
           xcodebuild -quiet -project build/ios/LanternJack.xcodeproj -scheme LanternJack -configuration Release -sdk iphonesimulator \
-            -destination "generic/platform=iOS Simulator" -derivedDataPath build/sim ARCHS=arm64 CODE_SIGNING_ALLOWED=NO build
+            -destination "generic/platform=iOS Simulator" -derivedDataPath build/sim ARCHS=x86_64 ONLY_ACTIVE_ARCH=NO CODE_SIGNING_ALLOWED=NO build
       - name: Run it on an iPhone and an iPad
         run: |
           mkdir -p build/look
           APP=$(find build/sim/Build/Products -maxdepth 2 -name "*.app" | head -1)
+          lipo -archs "$APP/LanternJack"; xcrun simctl list runtimes
+          xcrun simctl list devices available | awk '/^--/ {on = /iOS 18/} on' > devices.txt  # iOS 26 simulators can't run Intel apps
           for kind in "iPhone .* Pro " "iPad Air 11"; do
-            line=$(xcrun simctl list devices available | grep -E "$kind" | head -1); echo "$line"
+            line=$(grep -E "$kind" devices.txt | head -1); echo "$line"
             dev=$(echo "$line" | grep -oE "[0-9A-F-]{36}"); name=$(echo "$kind" | cut -c1-6)
             xcrun simctl boot "$dev"; xcrun simctl bootstatus "$dev" >/dev/null
             xcrun simctl install "$dev" "$APP"
