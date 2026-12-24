@@ -1798,6 +1798,8 @@ def main():
     late = orchard()
     png(ROOT / "art/title_orchard.png", late.w, late.h, look(late))
     (ROOT / "icon.svg").write_text(svg(ico, 1024, 832, 186))
+    png(ROOT / "art/ios_icon.png", ico.w, ico.h, look(ico), 16)  # square and full, the phone rounds it
+    png(ROOT / "art/ios_launch.png", word.w, word.h, look(word), 5)  # while the app opens, and it has to fit an iPhone SE
 
     out = ["class_name Atlas", "## Written by tools/art.py. Do not edit.", "", f"const FLASH := {h}", "const SPRITES := {"]
     for n in sorted(where):
