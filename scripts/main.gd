@@ -1,6 +1,6 @@
 extends Node2D
 ## Window, input, saves, music and all drawing. The game itself is sim.gd.
-## Flags after `--`: --demo [FIELD] (the bot plays in the window), --check, --shots DIR, --film trailer|run (with --write-movie), --bench (how fast is a full crowd).
+## Flags after `--`: --demo [FIELD] (the bot plays in the window), --check, --shots DIR, --film trailer|run (with --write-movie), --bench (how fast is a full crowd), --steam (look like the Steam build).
 
 const S := 3.0  # screen pixels per art pixel, everywhere in the field
 const SHEET := preload("res://art/sprites.png")
@@ -9,6 +9,7 @@ const LETTERS := preload("res://art/font.png")
 const TITLE := preload("res://art/title.png")
 const SCENES := [TITLE, preload("res://art/title_marsh.png"), preload("res://art/title_orchard.png")]
 const WORDMARK := preload("res://art/wordmark.png")
+const WORDMARK_STEAM := preload("res://art/wordmark_steam.png")
 const SAVE := "user://save.cfg"
 const SETTINGS := {music = "Music", sound = "Sounds", shake = "Screen shake", full = "Full screen"}
 const DEFAULTS := {music = 4, sound = 4, shake = 1}
@@ -41,6 +42,9 @@ var ground_mat := ShaderMaterial.new()
 var props_mat := ShaderMaterial.new()
 
 var view := Vector2(1280, 800)
+var steam := OS.has_feature("steam")  # Dusk is taken on Steam, so it is Lantern Jack there
+var wordmark: Texture2D = WORDMARK
+var word_k := 6.0  # screen pixels per wordmark pixel
 var clock := 0.0
 var filming := false  # the bot is playing: no saves, no menus
 var demo := false
@@ -88,6 +92,11 @@ func _ready() -> void:
 	if part >= 0:
 		get_tree().quit(Check.new().run(args[part + 1] if args.size() > part + 1 else ""))
 		return
+	if steam or args.has("--steam"):
+		steam = true
+		wordmark = WORDMARK_STEAM
+		word_k = 4.0
+		get_window().title = "Lantern Jack"
 	ground_mat.shader = preload("res://art/ground.gdshader")
 	ground_mat.set_shader_parameter("tile", preload("res://art/ground.png"))
 	props_mat.shader = preload("res://art/props.gdshader")
@@ -851,9 +860,9 @@ func _draw_hud() -> void:
 		var scene: Texture2D = SCENES[sim.field if filming else num("field")]
 		var art := scene.get_size() * maxf(S, ceilf(maxf(view.x / scene.get_width(), view.y / scene.get_height())))
 		hud.draw_texture_rect(scene, Rect2(((view - art) / 2).round(), art), false)
-		var word := WORDMARK.get_size() * 6
+		var word := wordmark.get_size() * word_k
 		if not (tall and almanac):  # that page needs the whole screen
-			hud.draw_texture_rect(WORDMARK, Rect2(Vector2(mid.x - word.x / 2, mid.y - 350).round(), word), false)
+			hud.draw_texture_rect(wordmark, Rect2(Vector2(mid.x - word.x / 2, mid.y - 350).round(), word), false)
 		if filming:
 			if caption == "":
 				words("Survive ten minutes. Then kill %s." % String(Rules.FIELDS[sim.field].boss_name).replace("The", "the"), Vector2(mid.x, mid.y + 180), 3)
@@ -1049,9 +1058,9 @@ func _splash() -> void:
 	var ease_out := 1 - pow(1 - k, 3)
 	var art := TITLE.get_size() * maxf(S, ceilf(maxf(view.x / TITLE.get_width(), view.y / TITLE.get_height())))
 	hud.draw_texture_rect(TITLE, Rect2(((view - art) / 2).round(), art), false, Color(1, 1, 1, ceilf(k * 6) / 6))
-	var word := WORDMARK.get_size() * 6
+	var word := wordmark.get_size() * word_k
 	var y := lerpf(-word.y, mid.y - 350, ease_out)
-	hud.draw_texture_rect(WORDMARK, Rect2(Vector2(roundf((mid.x - word.x / 2) / 6) * 6, roundf(y / 6) * 6), word), false)
+	hud.draw_texture_rect(wordmark, Rect2((Vector2(mid.x - word.x / 2, y) / word_k).round() * word_k, word), false)
 
 
 func _main_menu() -> void:

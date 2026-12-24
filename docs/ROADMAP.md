@@ -9,7 +9,7 @@ Out now: 1 the Field, 2 the Marsh, 3 the Orchard, the Monk and the browser versi
 
 ## 4: Steam
 Done when a stranger can buy or install it from Steam and nothing feels missing.
-- [ ] Lantern Jack on the title screen, window and icon of the Steam build
+- [x] Lantern Jack on the title screen, window and icon of the Steam build
 - [ ] Achievements, kept by the game so they work without Steam too
 - [ ] Saves in one place that Steam Cloud can copy
 - [ ] Every screen works with a pad alone, and reads at Steam Deck size

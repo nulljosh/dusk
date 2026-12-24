@@ -26,6 +26,18 @@ jobs:
           ls -la build
       - name: The built game passes its own check
         run: build/linux/Dusk.x86_64 --headless -- --check rules | tee built.log && grep -q "CHECK DONE 0 failed" built.log
+      - name: The Steam build, called Lantern Jack
+        run: |
+          sed -i 's/^config\/name="Dusk"/config\/name="Lantern Jack"/' project.godot
+          sed -i 's/^runnable=true/runnable=true\ncustom_features="steam"/; s/product_name="Dusk"/product_name="Lantern Jack"/' export_presets.cfg
+          mkdir -p build/steam/mac build/steam/windows build/steam/linux
+          ./godot-bin --headless --path . --export-release macOS build/steam/mac/LanternJack.zip 2>&1 | tee steam.log
+          ./godot-bin --headless --path . --export-release Windows build/steam/windows/LanternJack.exe 2>&1 | tee -a steam.log
+          ./godot-bin --headless --path . --export-release Linux build/steam/linux/LanternJack.x86_64 2>&1 | tee -a steam.log
+          if grep -E "SCRIPT ERROR|export.*failed" steam.log; then exit 1; fi
+          build/steam/linux/LanternJack.x86_64 --headless -- --check name | tee name.log && grep -q "^NAME Lantern Jack" name.log
+      - uses: actions/upload-artifact@v4
+        with: { name: steam, path: build/steam }
       - uses: actions/upload-artifact@v4
         with: { name: apps, path: "build/*.zip" }
       - uses: actions/upload-artifact@v4

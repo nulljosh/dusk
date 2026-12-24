@@ -111,7 +111,7 @@ func play(m: Node2D, kind: String) -> void:
 		print("cut %s %s: %s, %d enemies" % [Rules.FIELDS[c[0]].name, Rules.stamp(c[1]), Sim.State.keys()[g.state], g.enemies.size()])
 	if trailer:
 		main.sim = Sim.new()
-		main.caption = "Free at dusk.jaybulb.com"
+		main.caption = "Wishlist it on Steam" if main.steam else "Free at dusk.jaybulb.com"
 		for i in 200:
 			await frame()
 	print("FILM DONE")
@@ -135,6 +135,12 @@ func shots(m: Node2D, dir: String) -> void:
 		await snap(dir + "/splash_%d.png" % (t * 10))
 	main.screen = "main"
 	await snap(dir + "/menu.png")
+	if main.steam:  # only the name differs
+		main.screen = "hero"
+		await snap(dir + "/title.png")
+		print("SHOTS DONE")
+		main.get_tree().quit()
+		return
 	main.teach()
 	main.lesson.moved = 9.0
 	for i in 40:

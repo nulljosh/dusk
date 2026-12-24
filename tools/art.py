@@ -1740,6 +1740,9 @@ def steam_word(lines=("LANTERN", "JACK")):
     for n, line in enumerate(lines):
         x, y = (wide - len(line) * 20 + 2) // 2, 2 + n * 29
         for ch in line:
+            if ch == " ":
+                x += 20
+                continue
             shape = Grid(wide, high)
             solid, *holes = STEAM_LETTERS[ch]
             shape.poly([(a + x, b + y) for a, b in solid], lambda _, yy, y=y: bands[yy - y])
@@ -1814,6 +1817,8 @@ def main():
 
     word, art, ico = wordmark(), field(), icon()
     png(ROOT / "art/wordmark.png", word.w, word.h, look(word))
+    long = steam_word(("LANTERN JACK",))
+    png(ROOT / "art/wordmark_steam.png", long.w, long.h, look(long))
     png(ROOT / "art/title.png", art.w, art.h, look(art))
     wet = marsh()
     png(ROOT / "art/title_marsh.png", wet.w, wet.h, look(wet))

@@ -59,7 +59,7 @@ All drawn by `python3 tools/art.py --steam`, apart from the JPG, which `sips` ma
 - [ ] Joshua: sign up at partner.steamgames.com, pay the US$100, do the identity, bank and tax forms
 - [ ] Joshua: the price
 - [ ] A trademark search for Lantern Jack before paying
-- [ ] The Steam build shows Lantern Jack on its title screen and window
+- [x] The Steam build shows Lantern Jack on its title screen and window
 - [ ] Five screenshots at 1920x1080, and the trailer at 1080p
 - [ ] A build for each system uploaded with steamcmd, then five minutes played through Steam itself
 - [ ] Coming Soon page up at least 14 days before release
