@@ -534,9 +534,10 @@ func _shoot(art: String, vel: Vector2, dmg: float, pierce: int) -> void:
 func _nearest(count: int) -> Array[Enemy]:
 	var out: Array[Enemy] = []
 	var dist: Array[float] = []
+	var edge := spawn_radius * spawn_radius
 	for e in enemies:
 		var d := e.pos.distance_squared_to(pos)
-		if d >= spawn_radius * spawn_radius or (out.size() == count and d >= dist[-1]):
+		if d >= edge or (out.size() == count and d >= dist[-1]):
 			continue
 		var at := dist.bsearch(d)
 		dist.insert(at, d)
@@ -587,15 +588,18 @@ func _fire(dt: float) -> void:
 	if o > 0:
 		spin += 3.2 / haste * dt
 		var ring := blade_ring
-		var count := blade_count
+		# Worked out once a step, not once for every enemy near the ring.
+		var blades: Array[Vector2] = []
+		for i in blade_count:
+			blades.append(blade_pos(i))
 		for e in enemies:
 			if e.blade_cd > 0:
 				continue
 			var touch := e.kind.radius + 14
 			if absf(e.pos.distance_to(pos) - ring) >= touch:
 				continue
-			for i in count:
-				if e.pos.distance_to(blade_pos(i)) < touch:
+			for blade in blades:
+				if e.pos.distance_to(blade) < touch:
 					e.blade_cd = 0.35
 					hurt(e, 8 + 4 * o, pos, 130)
 					break
