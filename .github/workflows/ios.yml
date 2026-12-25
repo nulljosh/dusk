@@ -5,27 +5,14 @@ on:
     inputs: { testflight: { type: boolean, default: false, description: "Send it to TestFlight" } }
 concurrency: { group: "ios-${{ github.ref }}", cancel-in-progress: false }
 permissions: { contents: read }
-env: { V: 4.7.2, ID: com.heyitsmejosh.lanternjack }
+env: { ID: com.heyitsmejosh.lanternjack }
 jobs:
   app:
-    runs-on: macos-15
+    runs-on: macos-15-intel  # Godot's simulator app is Intel, and these Macs are free sooner
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
-      - name: Godot and its iOS parts
-        run: |
-          B=https://github.com/godotengine/godot-builds/releases/download/$V-stable
-          cd "$RUNNER_TEMP"
-          curl -fsSL -o godot.zip $B/Godot_v$V-stable_macos.universal.zip & curl -fsSL -o templates.zip $B/Godot_v$V-stable_export_templates.tpz & wait
-          T="$HOME/Library/Application Support/Godot/export_templates/$V.stable"; mkdir -p "$T"
-          unzip -q godot.zip && unzip -qj templates.zip templates/ios.zip templates/version.txt -d "$T"
-      - name: Make the Xcode project
-        run: |
-          G="$RUNNER_TEMP/Godot.app/Contents/MacOS/Godot"; mkdir -p build/ios
-          "$G" --headless --path . --import >/dev/null 2>&1
-          "$G" --headless --path . --export-release iOS build/ios/LanternJack.ipa > export.log 2>&1 || true
-          if grep -E "SCRIPT ERROR|export.*failed" export.log; then exit 1; fi
-          test -d build/ios/LanternJack.xcodeproj
+      - run: sh tools/godot_mac_ci.sh iOS
       - name: Build it for the simulator  # Godot only has an Intel one
         run: |
           X=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)  # the App Store wants 26 or later
@@ -46,9 +33,12 @@ jobs:
             xcrun simctl install "$dev" "$APP"
             xcrun simctl launch "$dev" $ID; sleep 30
             xcrun simctl io "$dev" screenshot "build/look/$name-menu.png"
-            xcrun simctl launch --terminate-running-process "$dev" $ID -- --demo; sleep 40
+            xcrun simctl launch --console-pty --terminate-running-process "$dev" $ID -- --demo > "build/look/$name.log" 2>&1 &
+            sleep 90
             xcrun simctl io "$dev" screenshot "build/look/$name-demo.png"
             xcrun simctl spawn "$dev" launchctl list | grep "$ID"  # still running
+            grep DEMO "build/look/$name.log"; sh tools/clock_moved.sh "build/look/$name.log"  # it plays, not only opens
+            if grep -E "SCRIPT ERROR|SHADER ERROR" "build/look/$name.log"; then exit 1; fi
             xcrun simctl shutdown "$dev"
           done
       - name: The menu is in the middle of the screen

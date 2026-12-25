@@ -241,6 +241,8 @@ func store(m: Node2D, dir: String) -> void:
 	DirAccess.make_dir_recursive_absolute(dir)
 	await frame()
 	main.view = main.get_viewport_rect().size
+	if main.view.y > main.view.x * 1.8:
+		main.notch = Vector4(0, 0.07, 0, 0.04)  # an iPhone's
 	main.set_process(false)
 	for n in [3, 6, 9, 10, 14, 15]:
 		var g := _stage(n)
