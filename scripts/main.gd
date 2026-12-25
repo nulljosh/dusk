@@ -23,6 +23,7 @@ const STAIN := {bat = "v", ghoul = "g", bones = "T", brute = "w", elite = "o", w
 const MARKS := 260
 const THUMB := 66.0  # how far a finger drags for full speed
 const FLIES := ["bat", "wasp"]
+const NOBODY := 1 << 40  # no finger. Not -1: iPhones may number fingers below zero
 const SPLASH := 3.4  # seconds. Any key skips it
 const LOG := "user://runs.log"
 const FULL := 250  # enemies alive that count as a full crowd in the log
@@ -66,11 +67,14 @@ var lesson: Lesson
 var touch := false  # someone is using a finger
 var pad := false  # or a game pad
 var testing := false  # nothing gets written to disk
-var thumb := -1
+var thumb := NOBODY
 var thumb_at := Vector2.ZERO
 var thumb_dir := Vector2.ZERO
 var tall: bool:  # a phone held upright
 	get: return view.y > view.x
+var notch := Vector4.ZERO  # how much of the view a phone covers: left, top, right, bottom, as shares of it
+var safe: Rect2:  # the rest of the view, where the corners of the screen go
+	get: return Rect2(view.x * notch.x, view.y * notch.y, view.x * (1 - notch.x - notch.z), view.y * (1 - notch.y - notch.w))
 var paid := 0  # coins already banked this run, when you stay past dawn
 var marks: Array[Dictionary] = []  # what the dead leave on the ground
 var mark_turn := 0
@@ -124,11 +128,12 @@ func _ready() -> void:
 		sim.hero = clampi(num("hero"), 0, Rules.HEROES.size() - 1)
 		sim.field = clampi(num("field"), 0, Rules.FIELDS.size() - 1)
 		_deeds(true)  # whatever an older save already earned
-		var k := DisplayServer.screen_get_scale()
-		if k > 1:
-			get_window().size = Vector2i(view * k)
-			get_window().move_to_center()
+		# Only where there is a window to size. A phone keeps its own size but Godot believes the new one, and everything is drawn huge.
 		if not (OS.has_feature("web") or OS.has_feature("mobile")):
+			var k := DisplayServer.screen_get_scale()
+			if k > 1:
+				get_window().size = Vector2i(view * k)
+				get_window().move_to_center()
 			get_window().min_size = Vector2i(Vector2(800, 520) * k)
 	_fit()
 	get_window().size_changed.connect(_fit)
@@ -164,9 +169,16 @@ func _fit() -> void:
 	var w := get_window()
 	var up := w.size.y > w.size.x
 	w.content_scale_size = Vector2i(660, 1000) if up else Vector2i(ProjectSettings.get_setting("display/window/size/viewport_width"), ProjectSettings.get_setting("display/window/size/viewport_height"))
-	thumb = -1
+	thumb = NOBODY
 	thumb_dir = Vector2.ZERO
 	touch = touch or up
+
+
+func _find_notch() -> void:
+	var all := Vector2(DisplayServer.window_get_size())
+	var clear := Rect2(DisplayServer.get_display_safe_area())
+	if all.x > 0 and all.y > 0 and clear.has_area():
+		notch = Vector4(clear.position.x / all.x, clear.position.y / all.y, 1 - clear.end.x / all.x, 1 - clear.end.y / all.y).clampf(0, 0.25)
 
 
 func num(key: String) -> int:
@@ -204,6 +216,8 @@ func put(key: String, v: int) -> void:
 
 func _process(dt: float) -> void:
 	view = get_viewport_rect().size
+	if OS.has_feature("mobile"):
+		_find_notch()
 	if demo:
 		held = held + dt if sim.state == Sim.State.LEVEL_UP else 0.0
 		if sim.state == Sim.State.PLAYING or held > 0.8:
@@ -454,11 +468,11 @@ func _unhandled_input(e: InputEvent) -> void:
 		pad = true
 	if e is InputEventScreenTouch:
 		touch = true
-		if e.pressed and thumb < 0 and sim.state == Sim.State.PLAYING:
+		if e.pressed and thumb == NOBODY and sim.state == Sim.State.PLAYING:
 			thumb = e.index
 			thumb_at = e.position
 		elif not e.pressed and e.index == thumb:
-			thumb = -1
+			thumb = NOBODY
 		thumb_dir = Vector2.ZERO
 	elif e is InputEventScreenDrag and e.index == thumb:
 		# The stick follows a thumb that slides too far, so turning back is always quick.
@@ -555,7 +569,7 @@ func press(key: Key) -> void:
 		elif key in [KEY_SPACE, KEY_ENTER]:
 			screen = "hero"
 			focus = -1
-		elif key == KEY_Q and not OS.has_feature("web"):
+		elif key == KEY_Q and not (OS.has_feature("web") or OS.has_feature("mobile")):
 			get_tree().quit()
 	elif menu and key == KEY_ESCAPE or sim.state == Sim.State.PAUSED and key == KEY_Q:
 		to_main()
@@ -948,32 +962,36 @@ func _draw_hud() -> void:
 	if glare > 0:
 		hud.draw_rect(Rect2(Vector2.ZERO, view), Color(Atlas.PAL.c, glare * 0.55))
 
-	hud.draw_rect(Rect2(0, 0, view.x, 15), Atlas.PAL.k)
-	hud.draw_rect(Rect2(0, 0, view.x, 12), Atlas.PAL.n)
-	hud.draw_rect(Rect2(0, 0, floorf(view.x * sim.xp / sim.xp_needed / S) * S, 12), Atlas.PAL.B)
-	hud.draw_rect(Rect2(0, 0, floorf(view.x * sim.xp / sim.xp_needed / S) * S, 3), Atlas.PAL.q)
+	var in_view := safe
+	var left := roundf(in_view.position.x)
+	var right := roundf(in_view.end.x)
+	var top := roundf(in_view.position.y)
+	hud.draw_rect(Rect2(0, 0, view.x, top + 15), Atlas.PAL.k)
+	hud.draw_rect(Rect2(0, top, view.x, 12), Atlas.PAL.n)
+	hud.draw_rect(Rect2(0, top, floorf(view.x * sim.xp / sim.xp_needed / S) * S, 12), Atlas.PAL.B)
+	hud.draw_rect(Rect2(0, top, floorf(view.x * sim.xp / sim.xp_needed / S) * S, 3), Atlas.PAL.q)
 	var owned := sim.levels.size()
-	backing(Rect2(15, 27, 102, 42 * owned))
+	backing(Rect2(left + 15, top + 27, 102, 42 * owned))
 	var score := maxf(width("Level %d" % sim.level, 3), width("%d kills" % sim.kills, 2))
-	backing(Rect2(view.x - score - 33, 21, score + 24, 57))
+	backing(Rect2(right - score - 33, top + 21, score + 24, 57))
 	if sim.state in [Sim.State.DEAD, Sim.State.WON]:
 		pass  # the end screen says the time itself
 	elif sim.boss == null:
-		backing(Rect2(mid.x - 66, 21, 132, 51))
-		words(Rules.stamp(sim.t), Vector2(mid.x, 30), 5)
+		backing(Rect2(mid.x - 66, top + 21, 132, 51))
+		words(Rules.stamp(sim.t), Vector2(mid.x, top + 30), 5)
 	else:
 		var bar := 80 if tall else 138
-		backing(Rect2(mid.x - bar * 1.5 - 12, 21, bar * 3 + 24, 63))
-		words(Rules.FIELDS[sim.field].boss_name, Vector2(mid.x, 30), 3)
-		panel(Rect2(mid.x - bar * 1.5 - 3, 57, bar * 3 + 6, 18), Atlas.PAL.l, Atlas.PAL.k)
-		hud.draw_rect(Rect2(mid.x - bar * 1.5, 60, floorf(bar * clampf(sim.boss.hp / sim.boss_full(), 0, 1)) * S, 12), Atlas.PAL.r)
-	words("Level %d" % sim.level, Vector2(view.x - 21, 30), 3, Atlas.PAL.q, 1)
-	words("%d kills" % sim.kills, Vector2(view.x - 21, 57), 2, Atlas.PAL.T, 1)
+		backing(Rect2(mid.x - bar * 1.5 - 12, top + 21, bar * 3 + 24, 63))
+		words(Rules.FIELDS[sim.field].boss_name, Vector2(mid.x, top + 30), 3)
+		panel(Rect2(mid.x - bar * 1.5 - 3, top + 57, bar * 3 + 6, 18), Atlas.PAL.l, Atlas.PAL.k)
+		hud.draw_rect(Rect2(mid.x - bar * 1.5, top + 60, floorf(bar * clampf(sim.boss.hp / sim.boss_full(), 0, 1)) * S, 12), Atlas.PAL.r)
+	words("Level %d" % sim.level, Vector2(right - 21, top + 30), 3, Atlas.PAL.q, 1)
+	words("%d kills" % sim.kills, Vector2(right - 21, top + 57), 2, Atlas.PAL.T, 1)
 	var row := 0
 	for i: String in Rules.ITEMS:
 		if sim.lv(i) == 0:
 			continue
-		var at := Vector2(39, 48 + row * 42)
+		var at := Vector2(left + 39, top + 48 + row * 42)
 		var evo := sim.lv(i) == 6
 		icon("icon_" + i, at, 2)
 		for n in 5:
@@ -986,7 +1004,7 @@ func _draw_hud() -> void:
 	if not toasts.is_empty() and sim.state == Sim.State.PLAYING:
 		var now := toasts[0]
 		var wide := maxf(width(now[1], 3), width(now[2], 2)) + 90
-		var box := Rect2(mid.x - wide / 2, view.y - 108, wide, 66)
+		var box := Rect2(mid.x - wide / 2, in_view.end.y - 108, wide, 66)
 		panel(box, Atlas.PAL.a)
 		icon(now[0], box.position + Vector2(33, 33))
 		words(now[1], box.position + Vector2(66, 15), 3, Atlas.PAL.y, 0)
@@ -1038,12 +1056,12 @@ func _draw_hud() -> void:
 
 ## The stick under the thumb, and a pause button for people with no Esc key.
 func _thumb() -> void:
-	var stop := Rect2(view.x - 72, 90, 51, 51)
+	var stop := Rect2(roundf(safe.end.x) - 72, roundf(safe.position.y) + 90, 51, 51)
 	panel(stop, Atlas.PAL.l, Color(Atlas.PAL.n, 0.7))
 	button(stop, KEY_ESCAPE)
 	for x: int in [18, 27]:
 		hud.draw_rect(Rect2(stop.position + Vector2(x, 15), Vector2(6, 21)), Atlas.PAL.c)
-	if thumb < 0:
+	if thumb == NOBODY:
 		return
 	for i in 20:
 		hud.draw_rect(Rect2(((thumb_at + Vector2.from_angle(i / 20.0 * TAU) * THUMB) / S).round() * S, Vector2(6, 6)), Color(Atlas.PAL.c, 0.45))
@@ -1146,8 +1164,8 @@ func _main_menu() -> void:
 	var mid := view / 2
 	var first := num("taught") == 0
 	var rows: Array = [[KEY_SPACE, "Play"], [KEY_T, "How to play"], [KEY_B, "Almanac"], [KEY_O, "Settings"], [KEY_Q, "Quit"]]
-	if OS.has_feature("web"):
-		rows.pop_back()  # a browser tab closes itself
+	if OS.has_feature("web") or OS.has_feature("mobile"):
+		rows.pop_back()  # a browser tab closes itself, and phone apps have no quit button
 	for n in rows.size():
 		var r := Rect2(mid.x - 165, mid.y - 111 + n * 69, 330, 54)
 		var hot := button(r, rows[n][0])
@@ -1155,20 +1173,21 @@ func _main_menu() -> void:
 		words(rows[n][1], r.get_center() - Vector2(0, 9), 3, Atlas.PAL.y if hot else Atlas.PAL.c)
 	var note := "Your first time starts with a one minute lesson" if first else "Best %s   %d coins" % [Rules.stamp(num("best")), num("coins")]
 	words(note, Vector2(mid.x, mid.y + 246), 2, Atlas.PAL.T)
-	words("v" + str(ProjectSettings.get_setting("application/config/version")), Vector2(view.x - 21, view.y - 30), 2, Atlas.PAL.l, 1)
+	words("v" + str(ProjectSettings.get_setting("application/config/version")), Vector2(safe.end.x - 21, safe.end.y - 30), 2, Atlas.PAL.l, 1)
 
 
 func _lesson_line() -> void:
 	var msg: String = "Drag anywhere to move" if touch and lesson.at == 0 else Lesson.LINES[lesson.at]
 	var big := 3.0 if width(msg, 3) + 60 < view.x else 2.0
 	var wide := width(msg, big) + 60
-	var box := Rect2(view.x / 2 - wide / 2, view.y - 150, wide, 75)
+	var low := roundf(safe.end.y)
+	var box := Rect2(view.x / 2 - wide / 2, low - 150, wide, 75)
 	panel(box, Atlas.PAL.y)
 	words(msg, Vector2(view.x / 2, box.position.y + 18), big)
 	for i in Lesson.LINES.size():
 		hud.draw_rect(Rect2(view.x / 2 - 51 + i * 18, box.position.y + 51, 12, 6), Atlas.PAL.a if i < lesson.at else Atlas.PAL.c if i == lesson.at else Atlas.PAL.v)
-	var skip := Rect2(view.x / 2 - 90, view.y - 66, 180, 26)
-	words("Tap to skip" if touch else "Y to skip" if pad else "Tab to skip", Vector2(view.x / 2, view.y - 57), 2, Atlas.PAL.c if button(skip, KEY_TAB) else Atlas.PAL.l)
+	var skip := Rect2(view.x / 2 - 90, low - 66, 180, 26)
+	words("Tap to skip" if touch else "Y to skip" if pad else "Tab to skip", Vector2(view.x / 2, low - 57), 2, Atlas.PAL.c if button(skip, KEY_TAB) else Atlas.PAL.l)
 
 
 ## Pick a hero, spend coins, start. Shared by the title and the end screens.
@@ -1311,11 +1330,14 @@ func _almanac() -> void:
 
 func _settings_rows(top: float) -> void:
 	var step := 57 if tall else 40  # a finger needs more room than a mouse
-	var box := Rect2(view.x / 2 - 210, top - 4 * (step - 40), 420, 20 + 4 * step)
+	var rows := SETTINGS.keys()
+	if OS.has_feature("mobile") or OS.has_feature("web_ios"):
+		rows.erase("full")  # an iPhone has no windows
+	var box := Rect2(view.x / 2 - 210, top - 4 * (step - 40), 420, 20 + rows.size() * step)
 	top = box.position.y
 	panel(box, Atlas.PAL.V)
 	var n := 0
-	for id: String in SETTINGS:
+	for id: String in rows:
 		var r := Rect2(box.position.x + 9, top + 12 + n * step, box.size.x - 18, step - 4)
 		if button(r, (KEY_1 + n) as Key):
 			hud.draw_rect(r, Atlas.PAL.v)

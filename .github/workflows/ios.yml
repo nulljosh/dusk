@@ -1,0 +1,88 @@
+name: ios
+on:
+  push: { paths: [".github/workflows/ios.yml", "export_presets.cfg", "project.godot"] }
+  workflow_dispatch:
+    inputs: { testflight: { type: boolean, default: false, description: "Send it to TestFlight" } }
+concurrency: { group: "ios-${{ github.ref }}", cancel-in-progress: false }
+permissions: { contents: read }
+env: { V: 4.7.2, ID: com.heyitsmejosh.lanternjack }
+jobs:
+  app:
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Godot and its iOS parts
+        run: |
+          B=https://github.com/godotengine/godot-builds/releases/download/$V-stable
+          cd "$RUNNER_TEMP"
+          curl -fsSL -o godot.zip $B/Godot_v$V-stable_macos.universal.zip & curl -fsSL -o templates.zip $B/Godot_v$V-stable_export_templates.tpz & wait
+          T="$HOME/Library/Application Support/Godot/export_templates/$V.stable"; mkdir -p "$T"
+          unzip -q godot.zip && unzip -qj templates.zip templates/ios.zip templates/version.txt -d "$T"
+      - name: Make the Xcode project
+        run: |
+          G="$RUNNER_TEMP/Godot.app/Contents/MacOS/Godot"; mkdir -p build/ios
+          "$G" --headless --path . --import >/dev/null 2>&1
+          "$G" --headless --path . --export-release iOS build/ios/LanternJack.ipa > export.log 2>&1 || true
+          if grep -E "SCRIPT ERROR|export.*failed" export.log; then exit 1; fi
+          test -d build/ios/LanternJack.xcodeproj
+      - name: Build it for the simulator  # Godot only has an Intel one
+        run: |
+          X=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)  # the App Store wants 26 or later
+          [ -z "$X" ] || sudo xcode-select -s "$X"
+          xcodebuild -version
+          xcodebuild -quiet -project build/ios/LanternJack.xcodeproj -scheme LanternJack -configuration Release -sdk iphonesimulator \
+            -destination "generic/platform=iOS Simulator" -derivedDataPath build/sim ARCHS=x86_64 ONLY_ACTIVE_ARCH=NO CODE_SIGNING_ALLOWED=NO build
+      - name: Run it on an iPhone and an iPad
+        run: |
+          mkdir -p build/look
+          APP=$(find build/sim/Build/Products -maxdepth 2 -name "*.app" | head -1)
+          lipo -archs "$APP/LanternJack"; xcrun simctl list runtimes
+          xcrun simctl list devices available | awk '/^--/ {on = /iOS 18/} on' > devices.txt  # iOS 26 simulators can't run Intel apps
+          for kind in "iPhone .* Pro " "iPad Air 11"; do
+            line=$(grep -E "$kind" devices.txt | head -1); echo "$line"
+            dev=$(echo "$line" | grep -oE "[0-9A-F-]{36}"); name=$(echo "$kind" | cut -c1-6)
+            xcrun simctl boot "$dev"; xcrun simctl bootstatus "$dev" >/dev/null
+            xcrun simctl install "$dev" "$APP"
+            xcrun simctl launch "$dev" $ID; sleep 30
+            xcrun simctl io "$dev" screenshot "build/look/$name-menu.png"
+            xcrun simctl launch --terminate-running-process "$dev" $ID -- --demo; sleep 40
+            xcrun simctl io "$dev" screenshot "build/look/$name-demo.png"
+            xcrun simctl spawn "$dev" launchctl list | grep "$ID"  # still running
+            xcrun simctl shutdown "$dev"
+          done
+      - name: The menu is in the middle of the screen
+        run: |
+          python3 -m venv "$RUNNER_TEMP/py" && "$RUNNER_TEMP/py/bin/pip" -q install pillow
+          "$RUNNER_TEMP/py/bin/python" - <<'PY'
+          import glob, sys
+          from PIL import Image
+          bad = 0
+          for f in sorted(glob.glob("build/look/*-menu.png")):
+              m = Image.open(f).convert("RGB")
+              k = min(m.width / 660, m.height / 1000)  # the game's own units, as in tools/phone_test.js
+              x, y = m.width / 2 - 150 * k, m.height / 2 - 36 * k
+              px = list(m.crop((int(x), int(y), int(x + 300 * k), int(y + 8 * k))).getdata())
+              share = sum(all(abs(a - b) < 30 for a, b in zip(p, (45, 32, 80))) for p in px) / len(px)
+              print(f"::notice::{f} {m.size} {share:.2f} {px[len(px) // 2]}")
+              bad += share < 0.8
+          sys.exit(bad)
+          PY
+      - if: "!cancelled()"
+        uses: actions/upload-artifact@v4
+        with: { name: ios, path: "build/look\nexport.log" }
+      - name: Send it to TestFlight
+        if: inputs.testflight
+        env:
+          KEY: ${{ secrets.ASC_KEY_P8 }}  # an App Store Connect API key with the Admin role, the whole .p8 file
+          KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ISSUER: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          [ -n "$KEY" ] && [ -n "$KEY_ID" ] && [ -n "$ISSUER" ] || { echo "add the secrets ASC_KEY_P8, ASC_KEY_ID and ASC_ISSUER_ID first"; exit 1; }
+          (umask 077; printf '%s\n' "$KEY" > "$RUNNER_TEMP/key.p8")
+          auth=(-allowProvisioningUpdates -authenticationKeyPath "$RUNNER_TEMP/key.p8" -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER")
+          xcodebuild -quiet -project build/ios/LanternJack.xcodeproj -scheme LanternJack -configuration Release -destination generic/platform=iOS \
+            -archivePath build/app.xcarchive CODE_SIGN_STYLE=Automatic CODE_SIGN_IDENTITY="Apple Development" PROVISIONING_PROFILE_SPECIFIER= CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" "${auth[@]}" archive
+          plutil -create xml1 build/send.plist
+          for kv in method=app-store-connect destination=upload signingStyle=automatic teamID=QMM486NPYC; do plutil -insert "${kv%%=*}" -string "${kv#*=}" build/send.plist; done
+          xcodebuild -exportArchive -archivePath build/app.xcarchive -exportOptionsPlist build/send.plist -exportPath build/sent "${auth[@]}"

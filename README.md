@@ -2,7 +2,7 @@
 
 # Lantern Jack
 
-![version](https://img.shields.io/badge/version-v3.1.0-blue) [![check](https://github.com/nulljosh/lantern-jack/actions/workflows/check.yml/badge.svg)](https://github.com/nulljosh/lantern-jack/actions/workflows/check.yml) ![license](https://img.shields.io/badge/license-Apache%202.0-green)
+![version](https://img.shields.io/badge/version-v3.2.0-blue) [![check](https://github.com/nulljosh/lantern-jack/actions/workflows/check.yml/badge.svg)](https://github.com/nulljosh/lantern-jack/actions/workflows/check.yml) ![license](https://img.shields.io/badge/license-Apache%202.0-green)
 
 A small survivors game. You move, your weapons fire on their own, and the crowd keeps growing. Last ten minutes, kill the boss, and let the sun out. Next stop: Steam.
 
