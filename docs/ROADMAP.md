@@ -170,3 +170,7 @@ Past 100, each hundred is one big promise. The steps inside get written when we 
 - The self-check passes, the screens get looked at, and the bot plays it on film.
 - One new thing at a time. If it does not make a run better, cut it.
 - No ads, no loot boxes, nothing that sells power.
+
+## Ingested 2026-12-25
+- [ ] (Note "Dusk") Create multiplayer. Test it tonight. Pulls forward steps 50 and 73 (four, then eight players online). Q: same screen first, or online?
+- [ ] (Note "Dusk") Reference video, no comment given: https://www.youtube.com/watch?v=U6ms5Er2Lu0
