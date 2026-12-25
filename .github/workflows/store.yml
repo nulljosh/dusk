@@ -1,0 +1,70 @@
+name: store
+# What the App Store needs, not signed: the iPhone and iPad app, the Mac app in Apple's sandbox, and the pictures.
+# The certificates stay on Joshua's Mac: store-sign.py (dotfiles, payment skill) signs these and makes the files to upload.
+on:
+  push: { branches: [store] }
+  workflow_dispatch:
+concurrency: { group: "store-${{ github.ref }}", cancel-in-progress: true }
+permissions: { contents: read }
+env: { ID: com.heyitsmejosh.lanternjack }
+jobs:
+  app:
+    name: ${{ matrix.kind }} app
+    runs-on: macos-15-intel
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix: { kind: [iOS, macOS] }
+    steps:
+      - uses: actions/checkout@v4
+      - run: sh tools/godot_mac_ci.sh ${{ matrix.kind }}
+      - name: iPhone and iPad app
+        if: matrix.kind == 'iOS'
+        run: |
+          export DEVELOPER_DIR=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1); xcodebuild -version
+          A="$RUNNER_TEMP/app.xcarchive"
+          xcodebuild archive -quiet -project build/ios/LanternJack.xcodeproj -scheme LanternJack -configuration Release \
+            -destination generic/platform=iOS -archivePath "$A" CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO
+          mkdir -p out box; ditto "$A/Products/Applications" box/Payload
+          plutil -p box/Payload/*.app/Info.plist; ls box/Payload/*.app; plutil -p box/Payload/*.app/PrivacyInfo.xcprivacy
+          ditto -c -k box out/iOS.zip
+      - name: Mac app, opened inside the sandbox
+        if: matrix.kind == 'macOS'
+        run: |
+          mkdir -p out/ent box/Payload; ditto -x -k build/LanternJack-mac.zip box/Payload
+          cp tools/store.entitlements "out/ent/$ID.MAC.plist"
+          APP=$(ls -d box/Payload/*.app); plutil -p "$APP/Contents/Info.plist"; lipo -archs "$APP"/Contents/MacOS/*
+          codesign --force --options runtime --entitlements tools/store.entitlements -s - "$APP"
+          "$APP/Contents/MacOS/$(defaults read "$PWD/$APP/Contents/Info.plist" CFBundleExecutable)" -- --demo > demo.log 2>&1 & p=$!
+          sleep 60; screencapture -x out/mac-demo.png || true; kill -0 $p; kill $p; sleep 1
+          cat demo.log; if grep -E "SCRIPT ERROR|SHADER ERROR" demo.log; then exit 1; fi
+          sh tools/clock_moved.sh demo.log
+          ditto -c -k box out/macOS.zip
+      - uses: actions/upload-artifact@v4
+        if: "!cancelled()"
+        with: { name: "store-${{ matrix.kind }}", path: out }
+  pictures:
+    name: Pictures ${{ matrix.size }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix: { size: [1320x2868, 2064x2752, 2880x1800] }  # iPhone 6.9 inch, iPad 13 inch, Mac
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tools, tried again if the mirror hangs
+        timeout-minutes: 5
+        run: |
+          for try in 1 2 3; do
+            sudo timeout 90 sh -c "apt-get update -qq && apt-get install -y -qq xvfb libgl1-mesa-dri >/dev/null" && exit 0
+          done
+          exit 1
+      - run: sh tools/godot_ci.sh
+      - run: |
+          xvfb-run -s "-screen 0 ${{ matrix.size }}x24" ./godot-bin --path . --resolution ${{ matrix.size }} --audio-driver Dummy --fixed-fps 60 -- --store "$PWD/out" 2>&1 | tee store.log
+          if grep -E "SCRIPT ERROR|SHADER ERROR" store.log; then exit 1; fi
+          grep -q "SHOTS DONE" store.log
+          file out/*.png; [ "$(file out/*.png | grep -c "$(echo ${{ matrix.size }} | sed 's/x/ x /')")" = "$(ls out | wc -l)" ]
+      - uses: actions/upload-artifact@v4
+        if: "!cancelled()"
+        with: { name: "pictures-${{ matrix.size }}", path: out }

@@ -48,6 +48,7 @@ var filming := false  # the bot is playing: no saves, no menus
 var counting := false  # I shows the frames a second, to check a slow computer
 var demo := false
 var held := 0.0  # how long the demo has shown the cards
+var said := 0.0  # since the demo last printed its clock
 var caption := ""
 var gain := 0  # coins from the run that just ended
 var fx: Array[Dictionary] = []
@@ -225,6 +226,10 @@ func _process(dt: float) -> void:
 			sim.bot(true)
 			if sim.state == Sim.State.PLAYING:
 				advance(minf(dt, 0.05))
+		said += dt
+		if said > 3:  # tools/clock_moved.sh reads this
+			said = 0.0
+			print("DEMO %.1f seconds in, %d frames a second, %d enemies" % [sim.t, Engine.get_frames_per_second(), sim.enemies.size()])
 	if not filming:
 		if sim.state == Sim.State.PLAYING:
 			var stick := Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
